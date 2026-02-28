@@ -16,7 +16,7 @@ class Api:
         return [self._parse_item_short(item) for item in data["data"]]
         
     
-    def get_top_orders(self, item: ItemShort) -> tuple[list[OrderWithUser], list[OrderWithUser]]:
+    def get_top_orders(self, slug: str) -> tuple[list[OrderWithUser], list[OrderWithUser]]:
         """
         Fetches the top sell and buy orders for a given item.
         Args:
@@ -30,7 +30,7 @@ class Api:
         """
         
         print("Fetching top orders...")
-        url = f"{self.baseUrl}/orders/item/{item.slug}/top"
+        url = f"{self.baseUrl}/orders/item/{slug}/top"
         r = requests.get(url=url)
         data = r.json()
         

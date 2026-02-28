@@ -1,5 +1,6 @@
 from controller.maincontroller import MainController
-from model.model import Model
+from model.model import Model, ItemData
+from model.observer import Observer
 
 class Controller(MainController):
     def __init__(self, model) -> None:
@@ -7,5 +8,8 @@ class Controller(MainController):
         self.model: Model = model
     
     # TODO: return actual data from model
-    def get_data(self, item: str) -> list[dict[str, str]]:
-        return [{}]
+    def get_data(self, item_name: str) -> ItemData:
+        # self.model.api.get_top_orders(item_name)
+        return self.model.get_item_data(item_name)
+    
+    

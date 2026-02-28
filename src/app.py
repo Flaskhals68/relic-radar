@@ -14,13 +14,15 @@ class App:
         print("Init app...")
         self.model: Model = Model()
         self.controller: MainController = Controller(self.model)
-        if view_type == ViewType.CLI:
-            self.view: View = CliView()
-        else:
-            raise ValueError(f"Unsupported view type: {view_type}")
+        match view_type:
+            case ViewType.CLI:
+                self.view: View = CliView(self.controller)
+            case _:
+                raise ValueError(f"Unsupported view type: {view_type}")
+        self.model.add_observer(self.view)
         
     def run(self):
-        pass
+        self.view.run()
 
 
 if __name__ == "__main__":

@@ -76,3 +76,12 @@ class UserShort:
 class OrderWithUser:
     order: Order
     user: UserShort
+
+@dataclass
+class ItemData:
+    name: str
+    buy_value: int
+    sell_value: int
+    top_sell_orders: list[int]
+    top_buy_orders: list[int]
+    
