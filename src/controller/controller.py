@@ -1,3 +1,4 @@
+import asyncio
 from controller.maincontroller import MainController
 from model.model import Model, ItemData
 from model.observer import Observer
@@ -12,4 +13,5 @@ class Controller(MainController):
         # self.model.api.get_top_orders(item_name)
         return self.model.get_item_data(item_name)
     
-    
+    def update(self):
+        return self.model.update()

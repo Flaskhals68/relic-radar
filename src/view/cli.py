@@ -1,3 +1,5 @@
+import os
+from typing import Any
 from controller.maincontroller import MainController
 from view.view import View
 
@@ -5,18 +7,58 @@ class CliView(View):
     def __init__(self, controller: MainController) -> None:
         super().__init__(controller)
     
-    def update(self):
-        pass
-
+    def update(self, event: str, data: Any = None):
+        # try:
+        #     os.system("cls")
+        # except Exception:
+        #     pass
+        
+        match event:
+            case "item_data_batch":
+                if not data:
+                    print("No items returned.")
+                    return
+                
+                for item in data:
+                    self._print_item(item)
+            case _:
+                pass
+                
     def run(self):
         while True:
-            cmd = input("Enter item name > ")
-            try:
-                print(f"Fetching: {cmd}")
-                data = self.controller.get_data(cmd)
-                print(f"Item: {data.name} \nSell value: {data.sell_value} \nBuy value: {data.buy_value}")
-                print(f"Top sell orders: {data.top_sell_orders}")
-                print(f"Top buy orders: {data.top_buy_orders}")
-            except Exception as e:
-                print(f"Failed to fetch data: {e}")
+            input("Press ENTER to fetch data > ")
+            self.controller.update()
             
+    def _format_value(self, v: Any) -> str:
+        try:
+            if isinstance(v, int):
+                return f"{v:,}"
+            if isinstance(v, float):
+                return f"{v:,.2f}"
+            return str(v)
+        except Exception:
+            return str(v)
+
+    def _print_item(self, item: Any) -> None:
+        width = 60
+        sep = "-" * width
+        name = getattr(item, "name", "<unknown>")
+        sell = self._format_value(getattr(item, "sell_value", "N/A"))
+        buy = self._format_value(getattr(item, "buy_value", "N/A"))
+
+        print(sep)
+        print(name.center(width))
+        print(sep)
+        print(f"{'Sell Value:':15} {sell}")
+        print(f"{'Buy Value:':15} {buy}")
+        # optional: print top orders if present
+        top_sells = getattr(item, "top_sell_orders", None)
+        top_buys = getattr(item, "top_buy_orders", None)
+        if top_sells:
+            print("\nTop sell orders: ", end="")
+            print(", ".join(str(o) for o in top_sells[:5]))
+        if top_buys:
+            print("\nTop buy orders: ", end="")
+            print(", ".join(str(o) for o in top_buys[:5]))
+        print(sep)
+        print()
