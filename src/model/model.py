@@ -15,25 +15,25 @@ class Model(Observable):
     def _init_item_map(self, items: list[ItemShort]):
         return {
             item.i18n["en"]["name"]: item
-            for item in self.items
+            for item in items
             if item.i18n is not None and "en" in item.i18n and "name" in item.i18n["en"]
         }
     
     # Get ItemShort from the in-game item name
     def _get_item(self, name: str) -> ItemShort:
+        if name not in self.item_map:
+            raise KeyError(f"Item '{name}' not found in item map")
         return self.item_map[name]
     
     def get_item_data(self, name: str) -> ItemData:
         if "forma" in name.lower():
-            return ItemData(
-                name="Forma",
-                sell_value=0,
-                buy_value=0,
-                top_sell_orders=[],
-                top_buy_orders=[]
-            )
+            return self._default_data("Forma")
+        try:
+            item = self._get_item(name)
+        except KeyError:
+            print(f"No item {name} found. Returning default data")
+            return self._default_data(name)
         
-        item = self._get_item(name)
         sell_orders, buy_orders = self.api.get_top_orders(item.slug)
         sell_value = sell_orders[0].order.platinum if sell_orders and sell_orders[0].order.platinum is not None else 0
         buy_value = buy_orders[0].order.platinum if buy_orders and buy_orders[0].order.platinum is not None else 0
@@ -60,4 +60,11 @@ class Model(Observable):
             data=item_data_batch   
         )
             
-    
+    def _default_data(self, name: str) -> ItemData:
+        return ItemData(
+                name=name,
+                sell_value=0,
+                buy_value=0,
+                top_sell_orders=[],
+                top_buy_orders=[]
+            )

@@ -1,4 +1,5 @@
 import os
+import keyboard
 from typing import Any
 from controller.maincontroller import MainController
 from view.view import View
@@ -8,10 +9,10 @@ class CliView(View):
         super().__init__(controller)
     
     def update(self, event: str, data: Any = None):
-        # try:
-        #     os.system("cls")
-        # except Exception:
-        #     pass
+        try:
+            os.system("cls")
+        except Exception:
+            pass
         
         match event:
             case "item_data_batch":
@@ -26,7 +27,9 @@ class CliView(View):
                 
     def run(self):
         while True:
-            input("Press ENTER to fetch data > ")
+            # input("Press ENTER to fetch data > ")
+            print("Press F5 to update > ")
+            keyboard.wait("f5")
             self.controller.update()
             
     def _format_value(self, v: Any) -> str:
@@ -51,14 +54,17 @@ class CliView(View):
         print(sep)
         print(f"{'Sell Value:':15} {sell}")
         print(f"{'Buy Value:':15} {buy}")
-        # optional: print top orders if present
         top_sells = getattr(item, "top_sell_orders", None)
         top_buys = getattr(item, "top_buy_orders", None)
         if top_sells:
             print("\nTop sell orders: ", end="")
             print(", ".join(str(o) for o in top_sells[:5]))
+        else:
+            print("\nNo current sell orders")
         if top_buys:
             print("\nTop buy orders: ", end="")
             print(", ".join(str(o) for o in top_buys[:5]))
+        else:
+            print("\nNo current buy orders")
         print(sep)
         print()

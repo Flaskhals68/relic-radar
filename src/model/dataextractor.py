@@ -82,7 +82,7 @@ class DataExtractor:
             img_cropped = self._crop_image_fullscreen(img)
         img_cropped = self._crop_image(img)
             
-        img_cropped.show()
+        # img_cropped.show()
         img_cropped.save(self.img_path)
         return img_cropped
         
@@ -190,7 +190,7 @@ class DataExtractor:
                 corrected.append(part)
                 continue
 
-            if part[0].islower():
+            if len(part) < 3 or part[0].islower():
                 continue
 
             # Keep short words untouched (Prime, Forma, etc. are usually fine)
@@ -211,7 +211,7 @@ class DataExtractor:
             else:
                 corrected.append(part)
 
-        return "".join(corrected)
+        return "".join(corrected).strip()
     
     def _is_windowed_mode(self, window):
         """
