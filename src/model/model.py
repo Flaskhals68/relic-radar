@@ -3,12 +3,17 @@ from model.api import Api
 from model.dataclasses import ItemShort, ItemData
 from model.dataextractor import DataExtractor
 from model.observer import Observable
+from model.events import Event
 
 class Model(Observable):
     def __init__(self) -> None:
         super().__init__()
         self.api = Api()
         self.data_extractor = DataExtractor()
+        self.items: list[ItemShort] = self.api.get_items()
+        self.item_map = self._init_item_map(self.items)
+    
+    def _load_items(self):
         self.items: list[ItemShort] = self.api.get_items()
         self.item_map = self._init_item_map(self.items)
     
@@ -37,7 +42,6 @@ class Model(Observable):
         sell_orders, buy_orders = self.api.get_top_orders(item.slug)
         sell_value = sell_orders[0].order.platinum if sell_orders and sell_orders[0].order.platinum is not None else 0
         buy_value = buy_orders[0].order.platinum if buy_orders and buy_orders[0].order.platinum is not None else 0
-        # print(f"Sell value: {sell_value}\nBuy value: {buy_value}")
         top_sell_orders = [order.order.platinum for order in sell_orders[:5]]
         top_buy_orders = [order.order.platinum for order in buy_orders[:5]]
         return ItemData(
@@ -56,7 +60,7 @@ class Model(Observable):
             item_data_batch.append(data)
         
         self.notify(
-            event="item_data_batch",
+            event=Event.ITEMS_UPDATE,
             data=item_data_batch   
         )
             

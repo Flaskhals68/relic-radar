@@ -1,7 +1,8 @@
 from typing import Protocol, Any
+from model.events import Event
 
 class Observer(Protocol):
-    def update(self, event: str, data: Any = None) -> None:
+    def update(self, event: Event, data: Any = None) -> None:
         ...
 
 class Observable:
@@ -16,6 +17,6 @@ class Observable:
         if observer in self._observers:
             self._observers.remove(observer)
 
-    def notify(self, event: str, data: Any = None) -> None:
+    def notify(self, event: Event, data: Any = None) -> None:
         for observer in list(self._observers):
             observer.update(event, data)

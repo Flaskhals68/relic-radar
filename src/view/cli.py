@@ -3,6 +3,7 @@ import keyboard
 from typing import Any
 from controller.maincontroller import MainController
 from view.view import View
+from model.events import Event
 
 class CliView(View):
     def __init__(self, controller: MainController) -> None:
@@ -15,7 +16,7 @@ class CliView(View):
             pass
         
         match event:
-            case "item_data_batch":
+            case Event.ITEMS_UPDATE:
                 if not data:
                     print("No items returned.")
                     return
@@ -27,7 +28,6 @@ class CliView(View):
                 
     def run(self):
         while True:
-            # input("Press ENTER to fetch data > ")
             print("Press F5 to update > ")
             keyboard.wait("f5")
             self.controller.update()

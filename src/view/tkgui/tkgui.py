@@ -1,0 +1,174 @@
+# from tkinter import Tk
+import ttkbootstrap as ttk
+from ttkbootstrap import Window
+from typing import Any
+from model.events import Event
+from controller.maincontroller import MainController
+from view.view import View
+from view.tkgui.itemcard import ItemCard
+import keyboard
+
+class TKGui(View):
+    MIN_WIDTH = 500
+    MIN_HEIGHT = 500
+    CARD_COUNT = 4
+    
+    CARD_MIN_WIDTH = 260
+    CARD_PAD_X = 6
+    CARD_PAD_Y = 6
+    
+    REFRESH_HETKEY = "f5"
+    
+    def __init__(self, controller: MainController):
+        self.controller = controller
+        self._init_root()
+        self._build_layout()
+        self._init_hotkeys()
+
+    def run(self) -> None:
+        self.root.mainloop()
+
+    def update(self, event: str, data: Any = None) -> None:
+        if event != Event.ITEMS_UPDATE:
+            return
+        if not isinstance(data, list):
+            return
+
+        for i in range(self.CARD_COUNT):
+            if i < len(data):
+                self.cards[i].set_item(data[i])
+            else:
+                self.cards[i]._empty()
+
+    def _init_root(self) -> None:
+        self.root = Window(themename="darkly")
+
+        self.root.title("Relic Radar")
+        self.root.minsize(self.MIN_WIDTH, self.MIN_HEIGHT)
+
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
+
+        style = ttk.Style()
+
+        style.configure(
+            "Card.TFrame",
+            background="#1e293b",
+            relief="flat",
+            borderwidth=0,
+        )
+
+        style.configure(
+            "ImageBox.TFrame",
+            background="#334155",
+            relief="flat",
+        )
+
+        style.configure(
+            "CardTitle.TLabel",
+            background="#1e293b",
+            foreground="#f8fafc",
+            font=("Segoe UI", 14, "bold"),
+            anchor="center",
+        )
+
+        style.configure(
+            "Value.TLabel",
+            background="#1e293b",
+            foreground="#e2e8f0",
+            font=("Segoe UI", 11),
+        )
+
+        style.configure(
+            "Section.TLabel",
+            background="#1e293b",
+            foreground="#94a3b8",
+            font=("Segoe UI", 10, "bold"),
+        )
+
+        style.configure(
+            "Muted.TLabel",
+            background="#1e293b",
+            foreground="#cbd5f5",
+            font=("Segoe UI", 10),
+        )
+
+        style.configure(
+            "TButton",
+            font=("Segoe UI", 10),
+            padding=(10, 6),
+        )
+
+        style.map(
+            "TButton",
+            foreground=[("pressed", "#ffffff"), ("active", "#ffffff")],
+        )
+
+    def _build_layout(self) -> None:
+        outer = ttk.Frame(self.root, padding=20)
+        outer.grid(row=0, column=0, sticky="nsew")
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
+
+        self.cards_frame = ttk.Frame(outer)
+        self.cards_frame.grid(row=1, column=0, sticky="nsew")
+        outer.columnconfigure(0, weight=1)
+        outer.rowconfigure(1, weight=1)
+            
+        self.cards: list[ItemCard] = []
+        for _ in range(self.CARD_COUNT):
+            self.cards.append(ItemCard(self.cards_frame))
+            
+        controls = ttk.Frame(outer)
+        controls.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        ttk.Button(controls, text="Refresh", command=self._refresh).grid(row=0, column=0, padx=(0, 8))
+
+        self._relayout_cards(cols=4)
+
+        self.cards_frame.bind("<Configure>", self._on_cards_frame_resize)
+
+    def _on_cards_frame_resize(self, event) -> None:
+        needed_for_4 = 4 * self.CARD_MIN_WIDTH + 8 * self.CARD_PAD_X
+        cols = 4 if event.width >= needed_for_4 else 2
+
+        if cols != self._current_cols:
+            self._relayout_cards(cols)
+
+    def _relayout_cards(self, cols: int) -> None:
+        self._current_cols = cols
+
+        for card in self.cards:
+            card.grid_forget()
+
+        rows = (self.CARD_COUNT + cols - 1) // cols
+
+        for c in range(4):
+            self.cards_frame.columnconfigure(c, weight=0, uniform="")
+        for r in range(4):
+            self.cards_frame.rowconfigure(r, weight=0)
+
+        for c in range(cols):
+            self.cards_frame.columnconfigure(c, weight=1, uniform="cards")
+        for r in range(rows):
+            self.cards_frame.rowconfigure(r, weight=1)
+
+        for i, card in enumerate(self.cards):
+            row = i // cols
+            col = i % cols
+            card.grid(
+                row=row,
+                column=col,
+                sticky="nsew",
+                padx=self.CARD_PAD_X,
+                pady=self.CARD_PAD_Y,
+            )
+
+    def _init_hotkeys(self):
+        keyboard.add_hotkey(
+            "f5",
+            self._refresh
+        )
+        
+    def _refresh(self):
+        self.root.after(0, self.controller.update)
+        return None
