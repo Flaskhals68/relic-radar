@@ -1,87 +1,86 @@
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
 
-@dataclass
+@dataclass(slots=True)
 class ItemI18N:
     name: str
-    description: Optional[str] = None
-    wiki_link: Optional[str] = None
-    icon: str = ""
-    thumb: str = ""
-    sub_icon: Optional[str] = None
+    description: str | None = None
+    wiki_link: str | None = None
+    icon: str | None = None
+    thumb: str | None = None
+    sub_icon: str | None = None
 
-@dataclass
+@dataclass(slots=True)
 class ItemShort:
     id: str
     slug: str
     game_ref: str
-    tags: list[str]
-    set_root: Optional[bool] = None
-    set_parts: Optional[list[str]] = None
-    quantity_in_set: Optional[int] = None
-    rarity: Optional[str] = None
-    bulk_tradable: Optional[bool] = None
-    subtypes: Optional[list[str]] = None
-    max_rank: Optional[int] = None
-    max_charges: Optional[int] = None
-    max_amber_stars: Optional[int] = None
-    max_cyan_stars: Optional[int] = None
-    base_endo: Optional[int] = None
-    endo_multiplier: Optional[float] = None
-    ducats: Optional[int] = None
-    vosfor: Optional[int] = None
-    req_mastery_rank: Optional[int] = None
-    vaulted: Optional[bool] = None
-    trading_tax: Optional[int] = None
-    tradable: Optional[bool] = None
-    i18n: Optional[dict[str, ItemI18N]] = None
-    
-@dataclass
+    tags: list[str] = field(default_factory=list)
+    set_root: bool | None = None
+    set_parts: list[str] | None = None
+    quantity_in_set: int | None = None
+    rarity: str | None = None
+    bulk_tradable: bool | None = None
+    subtypes: list[str] | None = None
+    max_rank: int | None = None
+    max_charges: int | None = None
+    max_amber_stars: int | None = None
+    max_cyan_stars: int | None = None
+    base_endo: int | None = None
+    endo_multiplier: float | None = None
+    ducats: int | None = None
+    vosfor: int | None = None
+    req_mastery_rank: int | None = None
+    vaulted: bool | None = None
+    trading_tax: int | None = None
+    tradable: bool | None = None
+    i18n: dict[str, ItemI18N] = field(default_factory=dict)
+
+    @property
+    def english(self) -> ItemI18N | None:
+        return self.i18n.get("en")
+
+@dataclass(slots=True)
 class Order:
     id: str
     type: str
     platinum: int
     quantity: int
-    per_trade: Optional[int] = None
-    rank: Optional[int] = None
-    charges: Optional[int] = None
-    subtype: Optional[str] = None
-    amber_stars: Optional[int] = None
-    cyan_stars: Optional[int] = None
+    per_trade: int | None = None
+    rank: int | None = None
+    charges: int | None = None
+    subtype: str | None = None
+    amber_stars: int | None = None
+    cyan_stars: int | None = None
     visible: bool = True
     created_at: str = ""
     updated_at: str = ""
     item_id: str = ""
     group: str = ""
-    
-@dataclass
-class Activity:
-    # Define fields for Activity as needed
-    pass
 
-@dataclass
+@dataclass(slots=True)
 class UserShort:
     id: str
     ingame_name: str
-    avatar: Optional[str] = None
+    avatar: str | None = None
     reputation: int = 0
     locale: str = ""
     platform: str = ""
     crossplay: bool = False
     status: str = ""
-    activity: Optional[Activity] = None
+    activity: dict | None = None
     last_seen: str = ""
-    
-@dataclass
+
+@dataclass(slots=True)
 class OrderWithUser:
     order: Order
     user: UserShort
 
-@dataclass
+@dataclass(slots=True)
 class ItemData:
     name: str
     buy_value: int
     sell_value: int
     top_sell_orders: list[int]
     top_buy_orders: list[int]
-    
+    image_url: str | None = None
+    image_bytes: bytes | None = None
