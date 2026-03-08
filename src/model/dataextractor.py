@@ -124,8 +124,10 @@ class DataExtractor:
         if img is None:
             raise FileNotFoundError(f"Image not found or could not be loaded: {img_path}")
 
-        preprocessed = self._preprocess_for_ocr(img)
-        columns = self._split_into_columns(preprocessed, expected_columns=4)
+        preprocessed = self._preprocess_img(img)
+        num_items = self._detect_item_count(preprocessed)
+        print(num_items)
+        columns = self._split_into_columns(preprocessed, expected_columns=num_items)
 
         custom_config = (
             r"--oem 3 --psm 6 -l eng "
@@ -145,7 +147,7 @@ class DataExtractor:
 
         return items
 
-    def _preprocess_for_ocr(self, img):
+    def _preprocess_img(self, img):
         # Isolate yellow/gold text in HSV
         hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
         lower_gold = np.array([15, 40, 80], dtype=np.uint8)
@@ -178,6 +180,39 @@ class DataExtractor:
             columns.append(img[:, x1:x2])
 
         return columns
+    
+    def _detect_item_count(self, mask):
+        _, w = mask.shape
+
+        projection = np.sum(mask > 0, axis=0)
+
+        kernel = np.ones(25) / 25
+        projection = np.convolve(projection, kernel, mode="same")
+
+        projection = projection / projection.max()
+
+        gap_threshold = 0.08
+        gaps = projection < gap_threshold
+
+        regions = []
+        start = None
+
+        for i, val in enumerate(~gaps):
+            if val and start is None:
+                start = i
+            elif not val and start is not None:
+                regions.append((start, i))
+                start = None
+
+        if start is not None:
+            regions.append((start, w))
+
+        min_width = w * 0.10
+        regions = [r for r in regions if (r[1] - r[0]) > min_width]
+
+        count = len(regions)
+
+        return max(1, min(4, count))
     
     def _correct_ocr_terms(self, text: str) -> str:
         # Split into words/punctuation while preserving separators

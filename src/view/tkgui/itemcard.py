@@ -6,8 +6,8 @@ from model.dataclasses import ItemData
 from PIL import Image, ImageOps, ImageTk
 
 class ItemCard(ttk.Frame):
-    IMAGE_WIDTH = 220
-    IMAGE_HEIGHT = 140
+    IMAGE_WIDTH = 200
+    IMAGE_HEIGHT = 100
 
     _image_cache: dict[str, bytes] = {}
 
@@ -55,6 +55,8 @@ class ItemCard(ttk.Frame):
 
         self.buy_label = ttk.Label(prices, text="Buy: -", style="Value.TLabel")
         self.buy_label.grid(row=0, column=1, sticky="e")
+
+        
 
         self.orders_label = ttk.Label(
             self,
