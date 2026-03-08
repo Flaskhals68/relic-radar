@@ -17,11 +17,11 @@ class Model(Observable):
         self.items: list[ItemShort] = self.api.get_items()
         self.item_map = self._init_item_map(self.items)
     
-    def _init_item_map(self, items: list[ItemShort]):
+    def _init_item_map(self, items: list[ItemShort]) -> dict[str, ItemShort]:
         return {
-            item.i18n["en"]["name"]: item
+            item.english.name: item
             for item in items
-            if item.i18n is not None and "en" in item.i18n and "name" in item.i18n["en"]
+            if item.english is not None and item.english.name
         }
     
     # Get ItemShort from the in-game item name
@@ -30,26 +30,27 @@ class Model(Observable):
             raise KeyError(f"Item '{name}' not found in item map")
         return self.item_map[name]
     
-    def get_item_data(self, name: str) -> ItemData:
+    def get_item_data(self, name: str, include_image: bool = False) -> ItemData:
         if "forma" in name.lower():
             return self._default_data("Forma")
+
         try:
             item = self._get_item(name)
         except KeyError:
-            print(f"No item {name} found. Returning default data")
             return self._default_data(name)
-        
+
         sell_orders, buy_orders = self.api.get_top_orders(item.slug)
-        sell_value = sell_orders[0].order.platinum if sell_orders and sell_orders[0].order.platinum is not None else 0
-        buy_value = buy_orders[0].order.platinum if buy_orders and buy_orders[0].order.platinum is not None else 0
-        top_sell_orders = [order.order.platinum for order in sell_orders[:5]]
-        top_buy_orders = [order.order.platinum for order in buy_orders[:5]]
+        image_url = self.api.get_item_image_url(item)
+        image_bytes = self.api.get_item_image(item) if include_image else None
+
         return ItemData(
             name=name,
-            sell_value=sell_value,
-            buy_value=buy_value,
-            top_sell_orders=top_sell_orders,
-            top_buy_orders=top_buy_orders
+            sell_value=sell_orders[0].order.platinum if sell_orders else 0,
+            buy_value=buy_orders[0].order.platinum if buy_orders else 0,
+            top_sell_orders=[order.order.platinum for order in sell_orders[:5]],
+            top_buy_orders=[order.order.platinum for order in buy_orders[:5]],
+            image_url=image_url,
+            image_bytes=image_bytes,
         )
         
     def update(self):

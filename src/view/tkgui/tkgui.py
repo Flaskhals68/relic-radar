@@ -1,4 +1,3 @@
-# from tkinter import Tk
 import ttkbootstrap as ttk
 from ttkbootstrap import Window
 from typing import Any
@@ -59,9 +58,12 @@ class TKGui(View):
         )
 
         style.configure(
-            "ImageBox.TFrame",
-            background="#334155",
-            relief="flat",
+        "Image.TLabel",
+        background="#334155",
+        foreground="#cbd5e1",
+        font=("Segoe UI", 10),
+        anchor="center",
+        justify="center",
         )
 
         style.configure(
