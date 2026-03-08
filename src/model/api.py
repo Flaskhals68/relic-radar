@@ -3,7 +3,7 @@ from typing import Any
 
 import requests
 
-from model.dataclasses import ItemI18N, ItemShort, Order, OrderWithUser, UserShort
+from model.dataclasses import ItemI18N, ItemShort, ItemFull, Order, OrderWithUser, UserShort
 
 
 class ApiError(RuntimeError):
@@ -46,15 +46,15 @@ class Api:
 
     def get_item_image_url(
         self,
-        item: ItemShort,
+        item: ItemFull,
         language: str = "en",
-        prefer_thumb: bool = True,
     ) -> str | None:
         localized = item.i18n.get(language) or item.i18n.get("en")
         if localized is None:
             return None
 
-        image_path = localized.thumb if prefer_thumb and localized.thumb else localized.icon
+        image_path = localized.sub_icon
+
         if not image_path:
             return None
 
@@ -62,17 +62,20 @@ class Api:
 
     def get_item_image(
         self,
-        item: ItemShort,
+        item: ItemFull,
         language: str = "en",
-        prefer_thumb: bool = True,
     ) -> bytes | None:
-        image_url = self.get_item_image_url(item, language=language, prefer_thumb=prefer_thumb)
+        image_url = self.get_item_image_url(item, language=language)
         if image_url is None:
             return None
 
         response = self._session.get(image_url, timeout=10)
         response.raise_for_status()
         return response.content
+
+    def get_item_full(self, slug: str):
+        item_data = self._get_json(f"/item/{slug}")
+        return self._parse_item_full(item_data["data"])
 
     def _get_json(self, path: str) -> dict[str, Any]:
         response = self._session.get(f"{self.base_url}{path}", timeout=10)
@@ -119,10 +122,49 @@ class Api:
             ducats=item_data.get("ducats"),
             vosfor=item_data.get("vosfor"),
             req_mastery_rank=item_data.get("reqMasteryRank"),
-            vaulted=item_data.get("vaulted"),
             trading_tax=item_data.get("tradingTax"),
             tradable=item_data.get("tradable"),
             i18n=i18n,
+        )
+        
+    def _parse_item_full(self, item_data: dict[str, Any]) -> ItemFull:
+        i18n_raw = item_data.get("i18n") or {}
+        i18n = {
+            locale: ItemI18N(
+                name=localized.get("name", ""),
+                description=localized.get("description"),
+                wiki_link=localized.get("wikiLink"),
+                icon=localized.get("icon"),
+                thumb=localized.get("thumb"),
+                sub_icon=localized.get("subIcon"),
+            )
+            for locale, localized in i18n_raw.items()
+        }
+
+        return ItemFull(
+            id=item_data.get("id", ""),
+            slug=item_data.get("slug", ""),
+            game_ref=item_data.get("gameRef", ""),
+            tags=item_data.get("tags", []),
+            set_root=item_data.get("setRoot"),
+            set_parts=item_data.get("setParts"),
+            quantity_in_set=item_data.get("quantityInSet"),
+            rarity=item_data.get("rarity"),
+            bulk_tradable=item_data.get("bulkTradable"),
+            subtypes=item_data.get("subtypes"),
+            max_rank=item_data.get("maxRank"),
+            max_charges=item_data.get("maxCharges"),
+            max_amber_stars=item_data.get("maxAmberStars"),
+            max_cyan_stars=item_data.get("maxCyanStars"),
+            base_endo=item_data.get("baseEndo"),
+            endo_multiplier=item_data.get("endoMultiplier"),
+            ducats=item_data.get("ducats"),
+            vosfor=item_data.get("vosfor"),
+            req_mastery_rank=item_data.get("reqMasteryRank"),
+            vaulted=item_data.get("vaulted"),
+            trading_tax=item_data.get("tradingTax"),
+            tradable=item_data.get("tradable"),
+            i18n=i18n
         )
 
     def _parse_order(self, order_data: dict[str, Any]) -> Order:

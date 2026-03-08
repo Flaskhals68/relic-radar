@@ -82,6 +82,31 @@ class ItemData:
     sell_value: int
     top_sell_orders: list[int]
     top_buy_orders: list[int]
-    vaulted: bool | None = None
     image_url: str | None = None
     image_bytes: bytes | None = None
+    
+@dataclass
+class ItemFull:
+    id: str
+    slug: str
+    game_ref: str
+    tags: list[str] = field(default_factory=list)
+    set_root: bool | None = None
+    set_parts: list[str] | None = None
+    quantity_in_set: int | None = None
+    rarity: str | None = None
+    bulk_tradable: bool | None = None
+    subtypes: list[str] | None = None
+    max_rank: int | None = None
+    max_charges: int | None = None
+    max_amber_stars: int | None = None
+    max_cyan_stars: int | None = None
+    base_endo: int | None = None
+    endo_multiplier: float | None = None
+    ducats: int | None = None
+    vosfor: int | None = None
+    req_mastery_rank: int | None = None
+    vaulted: bool | None = None
+    trading_tax: int | None = None
+    tradable: bool | None = None
+    i18n: dict[str, ItemI18N] = field(default_factory=dict)

@@ -31,11 +31,12 @@ class Model(Observable):
         return self.item_map[name]
     
     def get_item_data(self, name: str, include_image: bool = False) -> ItemData:
-        if "forma" in name.lower():
-            return self._default_data("Forma")
+        # if "forma" in name.lower():
+        #     return self._default_data("Forma")
 
         try:
-            item = self._get_item(name)
+            item_short = self._get_item(name)
+            item = self.api.get_item_full(item_short.slug)
         except KeyError:
             return self._default_data(name)
 
