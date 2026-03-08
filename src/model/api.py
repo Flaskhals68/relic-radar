@@ -1,89 +1,131 @@
+import asyncio
+from typing import Any
+
 import requests
 
-from model.dataclasses import ItemShort, Order, OrderWithUser, UserShort
+from model.dataclasses import ItemI18N, ItemShort, Order, OrderWithUser, UserShort
+
+
+class ApiError(RuntimeError):
+    pass
+
 
 class Api:
-    baseUrl = "https://api.warframe.market/v2"
+    base_url = "https://api.warframe.market/v2"
+    assets_base_url = "https://warframe.market/static/assets"
+
+    def __init__(self) -> None:
+        self._session = requests.Session()
 
     def get_items(self) -> list[ItemShort]:
-        print("Fetching items...")
-        url = f"{self.baseUrl}/items"
-        r = requests.get(url=url)
-        data = r.json()
-        error = data["error"]
-        if error:
-            raise Exception(error)
-        return [self._parse_item_short(item) for item in data["data"]]
-        
-    
+        payload = self._get_json("/items")
+        return [self._parse_item_short(item) for item in payload["data"]]
+
     def get_top_orders(self, slug: str) -> tuple[list[OrderWithUser], list[OrderWithUser]]:
-        """
-        Fetches the top sell and buy orders for a given item.
-        Args:
-            item (ItemShort): The item to fetch orders for.
-        Returns:
-            tuple[list[OrderWithUser], list[OrderWithUser]]: A tuple containing:
-                - list[OrderWithUser]: List of top sell orders with associated user information.
-                - list[OrderWithUser]: List of top buy orders with associated user information.
-        Raises:
-            Exception: If the API response contains an error.
-        """
-        
-        print("Fetching top orders...")
-        url = f"{self.baseUrl}/orders/item/{slug}/top"
-        r = requests.get(url=url)
-        data = r.json()
-        
-        error = data["error"]
-        if error:
-            raise Exception(error)
-        
+        payload = self._get_json(f"/orders/item/{slug}/top")
+        data = payload["data"]
+
         sell_orders = [
             OrderWithUser(
                 order=self._parse_order(order),
-                user=self._parse_user_short(order["user"])
+                user=self._parse_user_short(order["user"]),
             )
-            for order in data["data"]["sell"]
+            for order in data["sell"]
         ]
-        
         buy_orders = [
             OrderWithUser(
                 order=self._parse_order(order),
-                user=self._parse_user_short(order["user"])
+                user=self._parse_user_short(order["user"]),
             )
-            for order in data["data"]["buy"]
+            for order in data["buy"]
         ]
         return sell_orders, buy_orders
-        
-    def _parse_item_short(self, item_data) -> ItemShort:
-        return ItemShort(
-                id=item_data.get("id", ""),
-                slug=item_data.get("slug", ""),
-                game_ref=item_data.get("gameRef", ""),
-                tags=item_data.get("tags", []),
-                set_root=item_data.get("setRoot"),
-                set_parts=item_data.get("setParts"),
-                quantity_in_set=item_data.get("quantityInSet"),
-                rarity=item_data.get("rarity"),
-                bulk_tradable=item_data.get("bulkTradable"),
-                subtypes=item_data.get("subtypes"),
-                max_rank=item_data.get("maxRank"),
-                max_charges=item_data.get("maxCharges"),
-                max_amber_stars=item_data.get("maxAmberStars"),
-                max_cyan_stars=item_data.get("maxCyanStars"),
-                base_endo=item_data.get("baseEndo"),
-                endo_multiplier=item_data.get("endoMultiplier"),
-                ducats=item_data.get("ducats"),
-                vosfor=item_data.get("vosfor"),
-                req_mastery_rank=item_data.get("reqMasteryRank"),
-                vaulted=item_data.get("vaulted"),
-                trading_tax=item_data.get("tradingTax"),
-                tradable=item_data.get("tradable"),
-                i18n=item_data.get("i18n"),
+
+    async def get_top_orders_async(self, slug: str) -> tuple[list[OrderWithUser], list[OrderWithUser]]:
+        return await asyncio.to_thread(self.get_top_orders, slug)
+
+    def get_item_image_url(
+        self,
+        item: ItemShort,
+        language: str = "en",
+        prefer_thumb: bool = True,
+    ) -> str | None:
+        localized = item.i18n.get(language) or item.i18n.get("en")
+        if localized is None:
+            return None
+
+        image_path = localized.thumb if prefer_thumb and localized.thumb else localized.icon
+        if not image_path:
+            return None
+
+        return f"{self.assets_base_url}/{image_path}"
+
+    def get_item_image(
+        self,
+        item: ItemShort,
+        language: str = "en",
+        prefer_thumb: bool = True,
+    ) -> bytes | None:
+        image_url = self.get_item_image_url(item, language=language, prefer_thumb=prefer_thumb)
+        if image_url is None:
+            return None
+
+        response = self._session.get(image_url, timeout=10)
+        response.raise_for_status()
+        return response.content
+
+    def _get_json(self, path: str) -> dict[str, Any]:
+        response = self._session.get(f"{self.base_url}{path}", timeout=10)
+        response.raise_for_status()
+        payload: dict[str, Any] = response.json()
+
+        error = payload.get("error")
+        if error:
+            raise ApiError(str(error))
+
+        return payload
+
+    def _parse_item_short(self, item_data: dict[str, Any]) -> ItemShort:
+        i18n_raw = item_data.get("i18n") or {}
+        i18n = {
+            locale: ItemI18N(
+                name=localized.get("name", ""),
+                description=localized.get("description"),
+                wiki_link=localized.get("wikiLink"),
+                icon=localized.get("icon"),
+                thumb=localized.get("thumb"),
+                sub_icon=localized.get("subIcon"),
             )
-            
-        
-    def _parse_order(self, order_data: dict) -> Order:
+            for locale, localized in i18n_raw.items()
+        }
+
+        return ItemShort(
+            id=item_data.get("id", ""),
+            slug=item_data.get("slug", ""),
+            game_ref=item_data.get("gameRef", ""),
+            tags=item_data.get("tags", []),
+            set_root=item_data.get("setRoot"),
+            set_parts=item_data.get("setParts"),
+            quantity_in_set=item_data.get("quantityInSet"),
+            rarity=item_data.get("rarity"),
+            bulk_tradable=item_data.get("bulkTradable"),
+            subtypes=item_data.get("subtypes"),
+            max_rank=item_data.get("maxRank"),
+            max_charges=item_data.get("maxCharges"),
+            max_amber_stars=item_data.get("maxAmberStars"),
+            max_cyan_stars=item_data.get("maxCyanStars"),
+            base_endo=item_data.get("baseEndo"),
+            endo_multiplier=item_data.get("endoMultiplier"),
+            ducats=item_data.get("ducats"),
+            vosfor=item_data.get("vosfor"),
+            req_mastery_rank=item_data.get("reqMasteryRank"),
+            vaulted=item_data.get("vaulted"),
+            trading_tax=item_data.get("tradingTax"),
+            tradable=item_data.get("tradable"),
+            i18n=i18n,
+        )
+
+    def _parse_order(self, order_data: dict[str, Any]) -> Order:
         return Order(
             id=order_data.get("id", ""),
             type=order_data.get("type", ""),
@@ -101,8 +143,8 @@ class Api:
             item_id=order_data.get("itemId", ""),
             group=order_data.get("group", ""),
         )
-    
-    def _parse_user_short(self, user_data: dict) -> UserShort:
+
+    def _parse_user_short(self, user_data: dict[str, Any]) -> UserShort:
         return UserShort(
             id=user_data.get("id", ""),
             ingame_name=user_data.get("inGameName", ""),
