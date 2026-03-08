@@ -7,12 +7,13 @@ from PIL import Image
 import numpy as np
 import difflib
 from screeninfo import get_monitors
+from pathlib import Path
 
 
 class DataExtractor:
     PADDING_LEFT_RATIO = 1/4
     PADDING_RIGHT_RATIO = 1/4
-    PADDING_TOP_RATIO = 1/2.62 #2.6 +- 3
+    PADDING_TOP_RATIO = 1/2.62
     PADDING_BOTTOM_RATIO = 1/1.75
     
     KNOWN_PART_TERMS = [
@@ -32,16 +33,14 @@ class DataExtractor:
     ]
     
     def __init__(self):
-        self.img_path = "./tmp_data/screenshot.png"
-        # self._test()
-        # self._screenshot()
+        self.tmp_dir = Path("tmp_data")
+        self.tmp_dir.mkdir(parents=True, exist_ok=True)
+        self.img_path = self.tmp_dir / "screenshot.png"
         
     def get_items_on_screen(self) -> list[str]:
         _ = self._screenshot()
-        items = self._extract_item_names(self.img_path)
-        # items = self._test()
+        items = self._extract_item_names(str(self.img_path))
         print(items)
-        # items = self._extract_item_names("./tmp_data/test_1440p.png")
         return items
         
     def _screenshot(self):
@@ -53,7 +52,7 @@ class DataExtractor:
         window = pygetwindow.getWindowsWithTitle("Warframe")[0]
         is_windowed = self._is_windowed_mode(window)
         print(f"IS WINDOWED: {is_windowed}")
-        pyautogui.screenshot(self.img_path)
+        pyautogui.screenshot(str(self.img_path))
         img = Image.open(self.img_path)
         
         # Crop to Warframe window
