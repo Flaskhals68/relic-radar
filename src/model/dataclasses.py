@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-@dataclass(slots=True)
+@dataclass
 class ItemI18N:
     name: str
     description: str | None = None
@@ -9,7 +9,7 @@ class ItemI18N:
     thumb: str | None = None
     sub_icon: str | None = None
 
-@dataclass(slots=True)
+@dataclass
 class ItemShort:
     id: str
     slug: str
@@ -39,7 +39,7 @@ class ItemShort:
     def english(self) -> ItemI18N | None:
         return self.i18n.get("en")
 
-@dataclass(slots=True)
+@dataclass
 class Order:
     id: str
     type: str
@@ -57,7 +57,7 @@ class Order:
     item_id: str = ""
     group: str = ""
 
-@dataclass(slots=True)
+@dataclass
 class UserShort:
     id: str
     ingame_name: str
@@ -70,17 +70,18 @@ class UserShort:
     activity: dict | None = None
     last_seen: str = ""
 
-@dataclass(slots=True)
+@dataclass
 class OrderWithUser:
     order: Order
     user: UserShort
 
-@dataclass(slots=True)
+@dataclass
 class ItemData:
     name: str
     buy_value: int
     sell_value: int
     top_sell_orders: list[int]
     top_buy_orders: list[int]
+    vaulted: bool | None = None
     image_url: str | None = None
     image_bytes: bytes | None = None
