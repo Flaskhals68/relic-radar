@@ -39,11 +39,12 @@ class ItemCard(ttk.Frame):
             self,
             text="Item Name",
             style="CardTitle.TLabel",
-            anchor="center"
+            anchor="center",
+            wraplength=self.IMAGE_WIDTH
         )
         self.name_label.grid(row=1, column=0, sticky="ew", pady=(0, 12))
 
-        prices = ttk.Frame(self)
+        prices = ttk.Frame(self, style="Card.TFrame")
         prices.grid(row=2, column=0, sticky="ew", pady=(0, 12))
 
         prices.columnconfigure(0, weight=1)

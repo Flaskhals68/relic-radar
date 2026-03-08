@@ -16,7 +16,7 @@ class TKGui(View):
     CARD_PAD_X = 6
     CARD_PAD_Y = 6
     
-    REFRESH_HETKEY = "f5"
+    REFRESH_HOTKEY = "f5"
     
     def __init__(self, controller: MainController):
         self.controller = controller
@@ -123,7 +123,7 @@ class TKGui(View):
             
         controls = ttk.Frame(outer)
         controls.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        ttk.Button(controls, text="Refresh", command=self._refresh).grid(row=0, column=0, padx=(0, 8))
+        ttk.Button(controls, text=f"Refresh ({self.REFRESH_HOTKEY.capitalize()})", command=self._refresh).grid(row=0, column=0, padx=(0, 8))
 
         self._relayout_cards(cols=4)
 
@@ -167,7 +167,7 @@ class TKGui(View):
 
     def _init_hotkeys(self):
         keyboard.add_hotkey(
-            "f5",
+            self.REFRESH_HOTKEY,
             self._refresh
         )
         
