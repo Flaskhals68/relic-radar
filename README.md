@@ -108,11 +108,18 @@ pip install -r requirements.txt
 
 ## Running the Application
 
-Start the program with:
+Start the program with in GUI mode (default):
 
 ```
 python src/app.py
 ```
+
+or start in CLI mode with:
+
+```
+python src/app.py -v cli
+```
+
 
 Make sure **Warframe is running** before triggering a scan.
 
