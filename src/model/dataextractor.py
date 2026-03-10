@@ -40,7 +40,6 @@ class DataExtractor:
 
         preprocessed = self._preprocess_img(img)
         num_items = self._detect_item_count(preprocessed)
-        print(num_items)
         columns = self._split_into_columns(preprocessed, expected_columns=num_items)
 
         custom_config = (
