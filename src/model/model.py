@@ -54,7 +54,12 @@ class Model(Observable):
         )
         
     def update(self):
-        path = screenshot(self.IMG_PATH)
+        try:
+            path = screenshot(self.IMG_PATH)
+        except:
+            self.notify_error()
+            return
+            
         item_names = self.data_extractor.extract_item_names(path)
         item_data_batch = [] 
         for name in item_names:
@@ -65,6 +70,9 @@ class Model(Observable):
             event=Event.ITEMS_UPDATE,
             data=item_data_batch   
         )
+        
+    def notify_error(self):
+        self.notify(Event.NO_CLIENT_ERROR)
             
     def _default_data(self, name: str) -> ItemData:
         return ItemData(

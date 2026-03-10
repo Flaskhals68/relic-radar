@@ -23,6 +23,10 @@ class CliView(View):
                 
                 for item in data:
                     self._print_item(item)
+                    
+            case Event.NO_CLIENT_ERROR:
+                print("ERROR: No Warframe client running")
+                    
             case _:
                 pass
                 

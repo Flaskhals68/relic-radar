@@ -28,8 +28,14 @@ class TKGui(View):
         self.root.mainloop()
 
     def update(self, event: str, data: Any = None) -> None:
-        if event != Event.ITEMS_UPDATE:
-            return
+        self._clear_error()
+        match event:
+            case Event.ITEMS_UPDATE:
+                self._update_item_cards(data)
+            case Event.NO_CLIENT_ERROR:
+                self._display_error(error_msg="No Warframe client running")
+
+    def _update_item_cards(self, data: Any):
         if not isinstance(data, list):
             return
 
@@ -38,6 +44,14 @@ class TKGui(View):
                 self.cards[i].set_item(data[i])
             else:
                 self.cards[i]._empty()
+
+    def _display_error(self, error_msg: str):
+        self.error_label.grid()
+        self.error_label.configure(text=error_msg)
+
+    def _clear_error(self):
+        self.error_label.configure(text="")
+        self.error_label.grid_remove()
 
     def _init_root(self) -> None:
         self.root = Window(themename="darkly")
@@ -96,6 +110,15 @@ class TKGui(View):
         )
 
         style.configure(
+            "Error.TLabel",
+            background="#2b2b2b",
+            foreground="#ef4444",
+            font=("Segoe UI", 10, "bold"),
+            anchor="center",
+            justify="center",
+        )
+
+        style.configure(
             "TButton",
             font=("Segoe UI", 10),
             padding=(10, 6),
@@ -112,17 +135,22 @@ class TKGui(View):
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
 
-        self.cards_frame = ttk.Frame(outer)
-        self.cards_frame.grid(row=1, column=0, sticky="nsew")
         outer.columnconfigure(0, weight=1)
-        outer.rowconfigure(1, weight=1)
+        outer.rowconfigure(2, weight=1)
+
+        self.error_label = ttk.Label(outer, text="", style="Error.TLabel")
+        self.error_label.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self._clear_error()
+
+        self.cards_frame = ttk.Frame(outer)
+        self.cards_frame.grid(row=2, column=0, sticky="nsew")
             
         self.cards: list[ItemCard] = []
         for _ in range(self.CARD_COUNT):
             self.cards.append(ItemCard(self.cards_frame))
             
         controls = ttk.Frame(outer)
-        controls.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        controls.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         ttk.Button(controls, text=f"Refresh ({self.REFRESH_HOTKEY.capitalize()})", command=self._refresh).grid(row=0, column=0, padx=(0, 8))
 
         self._relayout_cards(cols=self.CARD_COUNT)
