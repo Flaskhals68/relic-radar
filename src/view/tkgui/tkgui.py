@@ -125,7 +125,7 @@ class TKGui(View):
         controls.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         ttk.Button(controls, text=f"Refresh ({self.REFRESH_HOTKEY.capitalize()})", command=self._refresh).grid(row=0, column=0, padx=(0, 8))
 
-        self._relayout_cards(cols=4)
+        self._relayout_cards(cols=self.CARD_COUNT)
 
         self.cards_frame.bind("<Configure>", self._on_cards_frame_resize)
 
@@ -144,9 +144,9 @@ class TKGui(View):
 
         rows = (self.CARD_COUNT + cols - 1) // cols
 
-        for c in range(4):
+        for c in range(self.CARD_COUNT):
             self.cards_frame.columnconfigure(c, weight=0, uniform="")
-        for r in range(4):
+        for r in range(self.CARD_COUNT):
             self.cards_frame.rowconfigure(r, weight=0)
 
         for c in range(cols):

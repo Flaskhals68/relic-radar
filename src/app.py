@@ -7,6 +7,7 @@ from view.tkgui.tkgui import TKGui
 from view.view import View
 
 from tkinter import ttk, Tk
+import argparse
 
 class ViewType(Enum):
     CLI = auto()
@@ -31,5 +32,14 @@ class App:
 
 
 if __name__ == "__main__":
-    app = App(view_type=ViewType.GUI)
+    parser = argparse.ArgumentParser(description="Launch relic-radar with a view type")
+    parser.add_argument("--view-type", "-v",
+                        choices=["cli", "gui"],
+                        default="gui",
+                        help="Choose the view type to run: 'cli' or 'gui' (default: gui)")
+    args = parser.parse_args()
+    chosen = args.view_type.lower()
+    view_type = ViewType.CLI if chosen == "cli" else ViewType.GUI
+
+    app = App(view_type=view_type)
     app.run()

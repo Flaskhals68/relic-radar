@@ -27,7 +27,6 @@ class Model(Observable):
             if item.english is not None and item.english.name
         }
     
-    # Get ItemShort from the in-game item name
     def _get_item(self, name: str) -> ItemShort:
         if name not in self.item_map:
             raise KeyError(f"Item '{name}' not found in item map")
