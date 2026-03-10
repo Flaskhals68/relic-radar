@@ -1,0 +1,10 @@
+requests>=2.28
+opencv-python>=4.7.0
+pytesseract>=0.3.10
+Pillow>=9.5.0
+numpy>=1.24
+pyautogui>=0.9.54
+PyGetWindow>=0.0.9
+screeninfo>=0.8.0
+ttkbootstrap>=1.10.1
+keyboard>=0.13.5
