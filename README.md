@@ -95,7 +95,7 @@ Create a virtual environment (recommended):
 
 ```
 python -m venv venv
-venv\Scripts\activate
+source venv/Scripts/activate
 ```
 
 Install dependencies:
@@ -119,7 +119,6 @@ or start in CLI mode with:
 ```
 python src/app.py -v cli
 ```
-
 
 Make sure **Warframe is running** before triggering a scan.
 
@@ -150,8 +149,6 @@ This tool:
 * Only reads **screen pixels and window position**
 
 Even tough this program does not directly break Warframe's [terms of service for usage of external software](https://support.warframe.com/hc/en-us/articles/360030014351-Third-Party-Software-and-You), all external software falls under the _**"Use at your own risk"**_ category.
-
-All usage of this application is at your own risk.
 
 ---
 
