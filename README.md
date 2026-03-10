@@ -50,7 +50,7 @@ Relic Radar works in the following steps:
 2. Capture a screenshot of the reward screen
 3. Crop the area containing reward item names
 4. Use **Tesseract OCR** to extract the text
-5. Query market data for each item
+5. Query market data from [warframe.market](https://warframe.market/)
 6. Display the values so you can quickly pick the best reward
 
 The tool only reads **screen pixels** and **window position**.
