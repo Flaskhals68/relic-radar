@@ -1,11 +1,14 @@
-import asyncio
+from pathlib import Path
 from model.api import Api
 from model.dataclasses import ItemShort, ItemData
 from model.dataextractor import DataExtractor
 from model.observer import Observable
 from model.events import Event
+from model.screencapture import screenshot
 
 class Model(Observable):
+    IMG_PATH = Path("tmp_data/screenshot.png")
+    
     def __init__(self) -> None:
         super().__init__()
         self.api = Api()
@@ -52,7 +55,8 @@ class Model(Observable):
         )
         
     def update(self):
-        item_names = self.data_extractor.get_items_on_screen()
+        path = screenshot(self.IMG_PATH)
+        item_names = self.data_extractor.extract_item_names(path)
         item_data_batch = [] 
         for name in item_names:
             data = self.get_item_data(name)
