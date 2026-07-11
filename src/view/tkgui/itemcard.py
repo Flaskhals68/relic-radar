@@ -7,10 +7,10 @@ from PIL import Image, ImageOps, ImageTk
 
 
 class ItemCard(ttk.Frame):
-    # Reference image size at scale 1.0; the actual size tracks the card size.
-    BASE_IMAGE_WIDTH = 190
-    BASE_IMAGE_HEIGHT = 120
-    MIN_IMAGE_HEIGHT = 70
+    IMAGE_AREA_HEIGHT = 150
+    NAME_AREA_HEIGHT = 70
+    MIN_IMAGE_HEIGHT = 60
+    MAX_IMAGE_HEIGHT = 150
 
     _image_cache: dict[str, bytes] = {}
 
@@ -18,20 +18,25 @@ class ItemCard(ttk.Frame):
         super().__init__(parent, padding=18, style="Card.TFrame")
 
         self.columnconfigure(0, weight=1)
-        # The image area absorbs extra vertical space so the card fills height.
-        self.rowconfigure(0, weight=1)
+        self.rowconfigure(0, minsize=self.IMAGE_AREA_HEIGHT)   # image
+        self.rowconfigure(1, minsize=self.NAME_AREA_HEIGHT)    # name (2 lines)
+        self.rowconfigure(6, weight=1)                         # spacer at bottom
 
         self._image_request_token = 0
         self._current_image_url: str | None = None
         self._tk_image: ImageTk.PhotoImage | None = None
         self._last_image_bytes: bytes | None = None
-        self._img_w = self.BASE_IMAGE_WIDTH
-        self._img_h = self.BASE_IMAGE_HEIGHT
+        self._img_w = self.IMAGE_AREA_HEIGHT
+        self._img_h = self.IMAGE_AREA_HEIGHT
 
         self.image_box = ttk.Frame(self, style="ImageBox.TFrame")
         self.image_box.grid(row=0, column=0, sticky="nsew", pady=(0, 14))
+        # Size is driven by the grid cell, not by the image inside it, so a large
+        # image can't push the box around (and the image fills the box instead).
+        self.image_box.grid_propagate(False)
         self.image_box.columnconfigure(0, weight=1)
         self.image_box.rowconfigure(0, weight=1)
+        self.image_box.bind("<Configure>", self._on_image_box_resize)
 
         self.image_label = ttk.Label(
             self.image_box,
@@ -48,7 +53,9 @@ class ItemCard(ttk.Frame):
             style="CardTitle.TLabel",
             anchor="center",
         )
-        self.name_label.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        # sticky nsew + centered anchor: a one-line name centers within the
+        # reserved two-line height so the divider below aligns across cards.
+        self.name_label.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
 
         divider = ttk.Frame(self, style="Divider.TFrame", height=1)
         divider.grid(row=2, column=0, sticky="ew", pady=(0, 12))
@@ -120,23 +127,22 @@ class ItemCard(ttk.Frame):
 
         self._set_image(item)
 
-    # ------------------------------------------------------------------ layout
     def set_image_size(self, width: int, height: int) -> None:
-        """Set the target image size (driven by the card size) and re-render."""
+        """Set the target image size and re-render the current image to fit."""
         width = max(80, int(width))
-        height = max(self.MIN_IMAGE_HEIGHT, int(height))
+        height = min(self.MAX_IMAGE_HEIGHT, max(self.MIN_IMAGE_HEIGHT, int(height)))
         if width == self._img_w and height == self._img_h:
             return
         self._img_w, self._img_h = width, height
-        self.name_label.config(wraplength=max(120, width + 40))
         if self._last_image_bytes is not None:
             self._apply_image_bytes(self._last_image_bytes)
 
-    def _on_resize(self, event) -> None:
-        # Track the image area to the card's own size so it scales with height.
-        self.set_image_size(int(event.width * 0.62), int(event.height * 0.30))
+    def _on_image_box_resize(self, event) -> None:
+        self.set_image_size(event.width - 10, event.height - 10)
 
-    # ------------------------------------------------------------------- image
+    def _on_resize(self, event) -> None:
+        self.name_label.config(wraplength=max(140, event.width - 60))
+
     def _set_image(self, item: ItemData) -> None:
         self._image_request_token += 1
         token = self._image_request_token

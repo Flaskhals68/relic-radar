@@ -13,21 +13,19 @@ import keyboard
 class TKGui(View):
     MIN_WIDTH = 560
     MIN_HEIGHT = 620
-    INIT_WIDTH = 1040
-    INIT_HEIGHT = 720
+    INIT_WIDTH = 1180
+    INIT_HEIGHT = 600
     CARD_COUNT = 4
 
     CARD_MIN_WIDTH = 250
     CARD_PAD_X = 8
     CARD_PAD_Y = 8
 
-    # Reference card size the font scale is measured against.
     REF_CARD_WIDTH = 250
     REF_CARD_HEIGHT = 440
 
     REFRESH_HOTKEY = "f5"
 
-    # ------------------------------------------------------------------ palette
     APP_BG = "#0b1220"
     CARD_BG = "#151f31"
     IMAGEBOX_BG = "#0f1a29"
@@ -79,14 +77,11 @@ class TKGui(View):
         self.error_label.configure(text="")
         self.error_label.grid_remove()
 
-    # --------------------------------------------------------------- appearance
     def _init_fonts(self) -> None:
-        # Named fonts are shared by the styles below; resizing a font updates
-        # every widget that uses it, which is how the UI scales fluidly.
         self._fonts = {
-            "header": (tkfont.Font(family="Segoe UI Semibold", size=20), 20, 14),
-            "title": (tkfont.Font(family="Segoe UI", size=15, weight="bold"), 15, 11),
-            "price": (tkfont.Font(family="Segoe UI", size=21, weight="bold"), 21, 14),
+            "header": (tkfont.Font(family="Segoe UI Semibold", size=19), 19, 15),
+            "title": (tkfont.Font(family="Segoe UI", size=13, weight="bold"), 13, 11),
+            "price": (tkfont.Font(family="Segoe UI", size=16, weight="bold"), 16, 13),
             "caption": (tkfont.Font(family="Segoe UI", size=9), 9, 8),
             "badge": (tkfont.Font(family="Segoe UI", size=10, weight="bold"), 10, 8),
             "muted": (tkfont.Font(family="Segoe UI", size=10), 10, 8),
@@ -203,7 +198,6 @@ class TKGui(View):
         outer.columnconfigure(0, weight=1)
         outer.rowconfigure(3, weight=1)
 
-        # Header bar: title + subtitle on the left, refresh on the right.
         header = ttk.Frame(outer, style="App.TFrame")
         header.grid(row=0, column=0, sticky="ew", pady=(0, 18))
         header.columnconfigure(0, weight=1)
@@ -240,7 +234,6 @@ class TKGui(View):
         self._relayout_cards(cols=self.CARD_COUNT)
         self.cards_frame.bind("<Configure>", self._on_cards_frame_resize)
 
-    # -------------------------------------------------------------- responsive
     def _columns_for_width(self, width: int) -> int:
         def fits(cols: int) -> bool:
             return width >= cols * self.CARD_MIN_WIDTH + (cols + 1) * 2 * self.CARD_PAD_X
@@ -256,7 +249,6 @@ class TKGui(View):
         if cols != self._current_cols:
             self._relayout_cards(cols)
 
-        # Debounce font scaling so a resize drag doesn't thrash the fonts.
         if self._scale_job is not None:
             self.root.after_cancel(self._scale_job)
         self._scale_job = self.root.after(
@@ -271,7 +263,7 @@ class TKGui(View):
         card_w = frame_w / cols
         card_h = frame_h / rows
         scale = min(card_w / self.REF_CARD_WIDTH, card_h / self.REF_CARD_HEIGHT)
-        scale = max(0.85, min(scale, 1.8))
+        scale = max(0.92, min(scale, 1.18))
 
         for font, base, minimum in self._fonts.values():
             font.configure(size=max(minimum, round(base * scale)))
