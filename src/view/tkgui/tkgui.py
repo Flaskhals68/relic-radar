@@ -1,3 +1,6 @@
+import tkinter as tk
+import tkinter.font as tkfont
+
 import ttkbootstrap as ttk
 from ttkbootstrap import Window
 from typing import Any
@@ -7,19 +10,45 @@ from view.view import View
 from view.tkgui.itemcard import ItemCard
 import keyboard
 
+
 class TKGui(View):
-    MIN_WIDTH = 500
-    MIN_HEIGHT = 500
+    MIN_WIDTH = 560
+    MIN_HEIGHT = 620
+    INIT_WIDTH = 1180
+    INIT_HEIGHT = 600
     CARD_COUNT = 4
+
+    CARD_MIN_WIDTH = 250
     
-    CARD_MIN_WIDTH = 260
-    CARD_PAD_X = 6
-    CARD_PAD_Y = 6
-    
+    CARD_MIN_HEIGHT = 384
+    CARD_MIN_HEIGHT_H = 200
+    CARD_PAD_X = 8
+    CARD_PAD_Y = 8
+
+    REF_CARD_WIDTH = 250
+    REF_CARD_HEIGHT = 440
+
     REFRESH_HOTKEY = "f5"
-    
+
+    APP_BG = "#0b1220"
+    CARD_BG = "#151f31"
+    IMAGEBOX_BG = "#0f1a29"
+    DIVIDER = "#25344b"
+    BADGE_BG = "#1e2c46"
+
+    TEXT = "#f1f5f9"
+    MUTED = "#8b98ad"
+    CAPTION = "#64748b"
+    SELL_ACCENT = "#38bdf8"
+    BUY_ACCENT = "#4ade80"
+    BADGE_ACCENT = "#fcd34d"
+    ACCENT = "#38bdf8"
+
     def __init__(self, controller: MainController):
         self.controller = controller
+        self._current_cols = self.CARD_COUNT
+        self._card_min_height = self.CARD_MIN_HEIGHT
+        self._scale_job = None
         self._init_root()
         self._build_layout()
         self._init_hotkeys()
@@ -53,152 +82,271 @@ class TKGui(View):
         self.error_label.configure(text="")
         self.error_label.grid_remove()
 
+    def _init_fonts(self) -> None:
+        self._fonts = {
+            "header": (tkfont.Font(family="Segoe UI Semibold", size=19), 19, 15),
+            "title": (tkfont.Font(family="Segoe UI", size=13, weight="bold"), 13, 11),
+            "price": (tkfont.Font(family="Segoe UI", size=16, weight="bold"), 16, 13),
+            "caption": (tkfont.Font(family="Segoe UI", size=9), 9, 8),
+            "badge": (tkfont.Font(family="Segoe UI", size=10, weight="bold"), 10, 8),
+            "muted": (tkfont.Font(family="Segoe UI", size=10), 10, 8),
+            "button": (tkfont.Font(family="Segoe UI", size=10), 10, 9),
+        }
+
+    def _font(self, key: str) -> tkfont.Font:
+        return self._fonts[key][0]
+
     def _init_root(self) -> None:
         self.root = Window(themename="darkly")
-
         self.root.title("Relic Radar")
         self.root.minsize(self.MIN_WIDTH, self.MIN_HEIGHT)
+        self.root.geometry(f"{self.INIT_WIDTH}x{self.INIT_HEIGHT}")
+        self.root.configure(background=self.APP_BG)
 
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
 
+        self._init_fonts()
         style = ttk.Style()
 
-        style.configure(
-            "Card.TFrame",
-            background="#1e293b",
-            relief="flat",
-            borderwidth=0,
-        )
+        style.configure("App.TFrame", background=self.APP_BG)
+        style.configure("Card.TFrame", background=self.CARD_BG)
+        style.configure("ImageBox.TFrame", background=self.IMAGEBOX_BG)
+        style.configure("Divider.TFrame", background=self.DIVIDER)
+        style.configure("Badge.TFrame", background=self.BADGE_BG)
 
         style.configure(
-        "Image.TLabel",
-        background="#334155",
-        foreground="#cbd5e1",
-        font=("Segoe UI", 10),
-        anchor="center",
-        justify="center",
+            "Header.TLabel",
+            background=self.APP_BG,
+            foreground=self.TEXT,
+            font=self._font("header"),
         )
-
         style.configure(
-            "CardTitle.TLabel",
-            background="#1e293b",
-            foreground="#f8fafc",
-            font=("Segoe UI", 14, "bold"),
-            anchor="center",
+            "SubHeader.TLabel",
+            background=self.APP_BG,
+            foreground=self.MUTED,
+            font=self._font("muted"),
         )
-
         style.configure(
-            "Value.TLabel",
-            background="#1e293b",
-            foreground="#e2e8f0",
-            font=("Segoe UI", 11),
-        )
-
-        style.configure(
-            "Section.TLabel",
-            background="#1e293b",
-            foreground="#94a3b8",
-            font=("Segoe UI", 10, "bold"),
-        )
-
-        style.configure(
-            "Muted.TLabel",
-            background="#1e293b",
-            foreground="#cbd5f5",
-            font=("Segoe UI", 10),
-        )
-
-        style.configure(
-            "Error.TLabel",
-            background="#2b2b2b",
-            foreground="#ef4444",
-            font=("Segoe UI", 10, "bold"),
+            "Image.TLabel",
+            background=self.IMAGEBOX_BG,
+            foreground=self.MUTED,
+            font=self._font("muted"),
             anchor="center",
             justify="center",
         )
-
         style.configure(
-            "TButton",
-            font=("Segoe UI", 10),
-            padding=(10, 6),
+            "CardTitle.TLabel",
+            background=self.CARD_BG,
+            foreground=self.TEXT,
+            font=self._font("title"),
+            anchor="center",
+        )
+        style.configure(
+            "Caption.TLabel",
+            background=self.CARD_BG,
+            foreground=self.CAPTION,
+            font=self._font("caption"),
+        )
+        style.configure(
+            "Sell.TLabel",
+            background=self.CARD_BG,
+            foreground=self.SELL_ACCENT,
+            font=self._font("price"),
+        )
+        style.configure(
+            "Buy.TLabel",
+            background=self.CARD_BG,
+            foreground=self.BUY_ACCENT,
+            font=self._font("price"),
+        )
+        style.configure(
+            "Badge.TLabel",
+            background=self.BADGE_BG,
+            foreground=self.BADGE_ACCENT,
+            font=self._font("badge"),
+        )
+        style.configure(
+            "Muted.TLabel",
+            background=self.CARD_BG,
+            foreground=self.MUTED,
+            font=self._font("muted"),
+        )
+        style.configure(
+            "Error.TLabel",
+            background="#2a1416",
+            foreground="#f87171",
+            font=self._font("badge"),
+            anchor="center",
+            justify="center",
+            padding=10,
         )
 
+        style.configure(
+            "Accent.TButton",
+            font=self._font("button"),
+            padding=(16, 9),
+            background=self.ACCENT,
+            foreground="#08131f",
+            borderwidth=0,
+            focuscolor=self.ACCENT,
+        )
         style.map(
-            "TButton",
-            foreground=[("pressed", "#ffffff"), ("active", "#ffffff")],
+            "Accent.TButton",
+            background=[("active", "#7dd3fc"), ("pressed", "#0ea5e9")],
+            foreground=[("active", "#08131f"), ("pressed", "#08131f")],
         )
 
     def _build_layout(self) -> None:
-        outer = ttk.Frame(self.root, padding=20)
+        outer = ttk.Frame(self.root, padding=24, style="App.TFrame")
         outer.grid(row=0, column=0, sticky="nsew")
-        self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(0, weight=1)
-
         outer.columnconfigure(0, weight=1)
-        outer.rowconfigure(2, weight=1)
+        outer.rowconfigure(3, weight=1)
+
+        header = ttk.Frame(outer, style="App.TFrame")
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 18))
+        header.columnconfigure(0, weight=1)
+
+        titles = ttk.Frame(header, style="App.TFrame")
+        titles.grid(row=0, column=0, sticky="w")
+        ttk.Label(titles, text="Relic Radar", style="Header.TLabel").grid(
+            row=0, column=0, sticky="w"
+        )
+        ttk.Label(
+            titles,
+            text="Live Warframe.Market prices for your relic rewards",
+            style="SubHeader.TLabel",
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
+
+        ttk.Button(
+            header,
+            text=f"Refresh ({self.REFRESH_HOTKEY.upper()})",
+            style="Accent.TButton",
+            command=self._refresh,
+        ).grid(row=0, column=1, sticky="e")
 
         self.error_label = ttk.Label(outer, text="", style="Error.TLabel")
-        self.error_label.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.error_label.grid(row=1, column=0, sticky="ew", pady=(0, 14))
         self._clear_error()
 
-        self.cards_frame = ttk.Frame(outer)
-        self.cards_frame.grid(row=2, column=0, sticky="nsew")
-            
+        scroll_area = ttk.Frame(outer, style="App.TFrame")
+        scroll_area.grid(row=3, column=0, sticky="nsew")
+        scroll_area.rowconfigure(0, weight=1)
+        scroll_area.columnconfigure(0, weight=1)
+
+        self.canvas = tk.Canvas(
+            scroll_area, background=self.APP_BG, highlightthickness=0, borderwidth=0
+        )
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+
+        self.vscroll = ttk.Scrollbar(
+            scroll_area, orient="vertical", command=self.canvas.yview
+        )
+        self.canvas.configure(yscrollcommand=self.vscroll.set)
+
+        self.cards_frame = ttk.Frame(self.canvas, style="App.TFrame")
+        self._cards_window = self.canvas.create_window(
+            (0, 0), window=self.cards_frame, anchor="nw"
+        )
+
         self.cards: list[ItemCard] = []
         for _ in range(self.CARD_COUNT):
             self.cards.append(ItemCard(self.cards_frame))
-            
-        controls = ttk.Frame(outer)
-        controls.grid(row=1, column=0, sticky="ew", pady=(0, 10))
-        ttk.Button(controls, text=f"Refresh ({self.REFRESH_HOTKEY.capitalize()})", command=self._refresh).grid(row=0, column=0, padx=(0, 8))
 
         self._relayout_cards(cols=self.CARD_COUNT)
+        self.canvas.bind("<Configure>", self._on_canvas_resize)
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
-        self.cards_frame.bind("<Configure>", self._on_cards_frame_resize)
+    def _columns_for_width(self, width: int) -> int:
+        def fits(cols: int) -> bool:
+            return width >= cols * self.CARD_MIN_WIDTH + (cols + 1) * 2 * self.CARD_PAD_X
 
-    def _on_cards_frame_resize(self, event) -> None:
-        needed_for_4 = 4 * self.CARD_MIN_WIDTH + 8 * self.CARD_PAD_X
-        cols = 4 if event.width >= needed_for_4 else 2
+        if fits(4):
+            return 4
+        if fits(2):
+            return 2
+        return 1
 
+    def _on_canvas_resize(self, event) -> None:
+        width, height = event.width, event.height
+
+        cols = self._columns_for_width(width)
         if cols != self._current_cols:
             self._relayout_cards(cols)
+
+        rows = (self.CARD_COUNT + cols - 1) // cols
+
+        inner_height = max(height, rows * self._card_min_height)
+        self.canvas.itemconfigure(self._cards_window, width=width, height=inner_height)
+        self.canvas.configure(scrollregion=(0, 0, width, inner_height))
+
+        self._scrollable = inner_height > height
+        if self._scrollable:
+            self.vscroll.grid(row=0, column=1, sticky="ns")
+        else:
+            self.vscroll.grid_remove()
+            self.canvas.yview_moveto(0)
+
+        if self._scale_job is not None:
+            self.root.after_cancel(self._scale_job)
+        self._scale_job = self.root.after(
+            40, lambda w=width, h=inner_height: self._apply_scale(w, h)
+        )
+
+    def _on_mousewheel(self, event) -> None:
+        if not getattr(self, "_scrollable", False):
+            return
+        self.canvas.yview_scroll(int(-event.delta / 120), "units")
+
+    def _apply_scale(self, frame_w: int, frame_h: int) -> None:
+        self._scale_job = None
+        cols = self._current_cols
+        rows = (self.CARD_COUNT + cols - 1) // cols
+
+        card_w = frame_w / cols
+        card_h = frame_h / rows
+        scale = min(card_w / self.REF_CARD_WIDTH, card_h / self.REF_CARD_HEIGHT)
+        scale = max(0.92, min(scale, 1.18))
+
+        for font, base, minimum in self._fonts.values():
+            font.configure(size=max(minimum, round(base * scale)))
 
     def _relayout_cards(self, cols: int) -> None:
         self._current_cols = cols
 
+        horizontal = cols == 1
+        self._card_min_height = (
+            self.CARD_MIN_HEIGHT_H if horizontal else self.CARD_MIN_HEIGHT
+        )
         for card in self.cards:
             card.grid_forget()
+            card.set_orientation(horizontal)
 
         rows = (self.CARD_COUNT + cols - 1) // cols
 
-        for c in range(self.CARD_COUNT):
-            self.cards_frame.columnconfigure(c, weight=0, uniform="")
-        for r in range(self.CARD_COUNT):
-            self.cards_frame.rowconfigure(r, weight=0)
+        for i in range(self.CARD_COUNT):
+            self.cards_frame.columnconfigure(i, weight=0, uniform="", minsize=0)
+            self.cards_frame.rowconfigure(i, weight=0, minsize=0)
 
         for c in range(cols):
             self.cards_frame.columnconfigure(c, weight=1, uniform="cards")
         for r in range(rows):
-            self.cards_frame.rowconfigure(r, weight=1)
+            self.cards_frame.rowconfigure(
+                r, weight=1, uniform="cardrows", minsize=self._card_min_height
+            )
 
         for i, card in enumerate(self.cards):
-            row = i // cols
-            col = i % cols
             card.grid(
-                row=row,
-                column=col,
+                row=i // cols,
+                column=i % cols,
                 sticky="nsew",
                 padx=self.CARD_PAD_X,
                 pady=self.CARD_PAD_Y,
             )
 
     def _init_hotkeys(self):
-        keyboard.add_hotkey(
-            self.REFRESH_HOTKEY,
-            self._refresh
-        )
-        
+        keyboard.add_hotkey(self.REFRESH_HOTKEY, self._refresh)
+
     def _refresh(self):
         self.root.after(0, self.controller.update)
         return None
