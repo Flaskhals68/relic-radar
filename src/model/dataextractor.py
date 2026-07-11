@@ -11,6 +11,8 @@ class DataExtractor:
     PADDING_TOP_RATIO = 1/2.62
     PADDING_BOTTOM_RATIO = 1/1.75
     
+    COLUMN_SEPARATOR = 40
+
     KNOWN_PART_TERMS = [
         "Blueprint",
         "Neuroptics",
@@ -48,16 +50,88 @@ class DataExtractor:
             r"-c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz& "
         )
 
+        # Stack the columns into a single image so OCR runs in one tesseract
+        # invocation instead of one per column. Each tesseract call pays a fixed
+        # ~1s process-startup + model-load cost regardless of image size, so a
+        # per-column loop multiplied that overhead by the number of columns.
+        # Columns stay isolated as separate vertical bands, which preserves the
+        # per-column accuracy (e.g. names that wrap across two rows).
+        canvas, bands = self._stack_columns(columns)
+        data = pytesseract.image_to_data(
+            canvas, config=custom_config, output_type=pytesseract.Output.DICT
+        )
+        column_texts = self._group_words_by_column(data, bands)
+
         items = []
-        for col in columns:
-            text = pytesseract.image_to_string(col, config=custom_config)
-            lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.splitlines() if ln.strip()]
-            if lines:
-                merged = " ".join(lines)
-                split_text = re.sub(r'([a-z])([A-Z])', r'\1 \2', merged)
-                items.append(self._correct_ocr_terms(split_text))
+        for merged in column_texts:
+            if not merged:
+                continue
+            split_text = re.sub(r'([a-z])([A-Z])', r'\1 \2', merged)
+            items.append(self._correct_ocr_terms(split_text))
 
         return items
+
+    def _stack_columns(self, columns):
+        """
+        Stack column images vertically into a single canvas, padded to a common
+        width and separated by blank rows. Returns the canvas and the
+        (y_start, y_end) band for each column so recognized words can be mapped
+        back to the column they came from.
+        """
+        max_w = max(col.shape[1] for col in columns)
+        separator = np.zeros((self.COLUMN_SEPARATOR, max_w), dtype=np.uint8)
+
+        parts = []
+        bands = []
+        y = 0
+        for i, col in enumerate(columns):
+            h, w = col.shape[:2]
+            if w < max_w:
+                col = cv2.copyMakeBorder(
+                    col, 0, 0, 0, max_w - w, cv2.BORDER_CONSTANT, value=0
+                )
+            parts.append(col)
+            bands.append((y, y + h))
+            y += h
+            if i != len(columns) - 1:
+                parts.append(separator)
+                y += self.COLUMN_SEPARATOR
+
+        return np.vstack(parts), bands
+
+    def _group_words_by_column(self, data, bands):
+        """
+        Reconstruct per-column text from image_to_data output by bucketing each
+        recognized word into the column band its vertical center falls in.
+        Returns one merged string per column (empty string if nothing matched).
+        """
+        column_lines = [dict() for _ in bands]
+        for i, word in enumerate(data["text"]):
+            word = word.strip()
+            if not word:
+                continue
+
+            center_y = data["top"][i] + data["height"][i] / 2
+            column_index = next(
+                (idx for idx, (start, end) in enumerate(bands) if start <= center_y < end),
+                None,
+            )
+            if column_index is None:
+                continue
+
+            line_key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+            column_lines[column_index].setdefault(line_key, []).append(
+                (data["left"][i], word)
+            )
+
+        texts = []
+        for lines in column_lines:
+            words = []
+            for line_key in sorted(lines):
+                words.extend(word for _, word in sorted(lines[line_key]))
+            texts.append(" ".join(words))
+
+        return texts
 
     def _preprocess_img(self, img):
         hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
