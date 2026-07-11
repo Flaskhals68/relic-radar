@@ -1,3 +1,4 @@
+import tkinter as tk
 import tkinter.font as tkfont
 
 import ttkbootstrap as ttk
@@ -18,6 +19,9 @@ class TKGui(View):
     CARD_COUNT = 4
 
     CARD_MIN_WIDTH = 250
+    
+    CARD_MIN_HEIGHT = 384
+    CARD_MIN_HEIGHT_H = 200
     CARD_PAD_X = 8
     CARD_PAD_Y = 8
 
@@ -43,6 +47,7 @@ class TKGui(View):
     def __init__(self, controller: MainController):
         self.controller = controller
         self._current_cols = self.CARD_COUNT
+        self._card_min_height = self.CARD_MIN_HEIGHT
         self._scale_job = None
         self._init_root()
         self._build_layout()
@@ -215,7 +220,7 @@ class TKGui(View):
 
         ttk.Button(
             header,
-            text=f"Refresh  ·  {self.REFRESH_HOTKEY.upper()}",
+            text=f"Refresh ({self.REFRESH_HOTKEY.upper()})",
             style="Accent.TButton",
             command=self._refresh,
         ).grid(row=0, column=1, sticky="e")
@@ -224,15 +229,33 @@ class TKGui(View):
         self.error_label.grid(row=1, column=0, sticky="ew", pady=(0, 14))
         self._clear_error()
 
-        self.cards_frame = ttk.Frame(outer, style="App.TFrame")
-        self.cards_frame.grid(row=3, column=0, sticky="nsew")
+        scroll_area = ttk.Frame(outer, style="App.TFrame")
+        scroll_area.grid(row=3, column=0, sticky="nsew")
+        scroll_area.rowconfigure(0, weight=1)
+        scroll_area.columnconfigure(0, weight=1)
+
+        self.canvas = tk.Canvas(
+            scroll_area, background=self.APP_BG, highlightthickness=0, borderwidth=0
+        )
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+
+        self.vscroll = ttk.Scrollbar(
+            scroll_area, orient="vertical", command=self.canvas.yview
+        )
+        self.canvas.configure(yscrollcommand=self.vscroll.set)
+
+        self.cards_frame = ttk.Frame(self.canvas, style="App.TFrame")
+        self._cards_window = self.canvas.create_window(
+            (0, 0), window=self.cards_frame, anchor="nw"
+        )
 
         self.cards: list[ItemCard] = []
         for _ in range(self.CARD_COUNT):
             self.cards.append(ItemCard(self.cards_frame))
 
         self._relayout_cards(cols=self.CARD_COUNT)
-        self.cards_frame.bind("<Configure>", self._on_cards_frame_resize)
+        self.canvas.bind("<Configure>", self._on_canvas_resize)
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def _columns_for_width(self, width: int) -> int:
         def fits(cols: int) -> bool:
@@ -244,16 +267,36 @@ class TKGui(View):
             return 2
         return 1
 
-    def _on_cards_frame_resize(self, event) -> None:
-        cols = self._columns_for_width(event.width)
+    def _on_canvas_resize(self, event) -> None:
+        width, height = event.width, event.height
+
+        cols = self._columns_for_width(width)
         if cols != self._current_cols:
             self._relayout_cards(cols)
+
+        rows = (self.CARD_COUNT + cols - 1) // cols
+
+        inner_height = max(height, rows * self._card_min_height)
+        self.canvas.itemconfigure(self._cards_window, width=width, height=inner_height)
+        self.canvas.configure(scrollregion=(0, 0, width, inner_height))
+
+        self._scrollable = inner_height > height
+        if self._scrollable:
+            self.vscroll.grid(row=0, column=1, sticky="ns")
+        else:
+            self.vscroll.grid_remove()
+            self.canvas.yview_moveto(0)
 
         if self._scale_job is not None:
             self.root.after_cancel(self._scale_job)
         self._scale_job = self.root.after(
-            40, lambda w=event.width, h=event.height: self._apply_scale(w, h)
+            40, lambda w=width, h=inner_height: self._apply_scale(w, h)
         )
+
+    def _on_mousewheel(self, event) -> None:
+        if not getattr(self, "_scrollable", False):
+            return
+        self.canvas.yview_scroll(int(-event.delta / 120), "units")
 
     def _apply_scale(self, frame_w: int, frame_h: int) -> None:
         self._scale_job = None
@@ -271,19 +314,26 @@ class TKGui(View):
     def _relayout_cards(self, cols: int) -> None:
         self._current_cols = cols
 
+        horizontal = cols == 1
+        self._card_min_height = (
+            self.CARD_MIN_HEIGHT_H if horizontal else self.CARD_MIN_HEIGHT
+        )
         for card in self.cards:
             card.grid_forget()
+            card.set_orientation(horizontal)
 
         rows = (self.CARD_COUNT + cols - 1) // cols
 
         for i in range(self.CARD_COUNT):
-            self.cards_frame.columnconfigure(i, weight=0, uniform="")
-            self.cards_frame.rowconfigure(i, weight=0)
+            self.cards_frame.columnconfigure(i, weight=0, uniform="", minsize=0)
+            self.cards_frame.rowconfigure(i, weight=0, minsize=0)
 
         for c in range(cols):
             self.cards_frame.columnconfigure(c, weight=1, uniform="cards")
         for r in range(rows):
-            self.cards_frame.rowconfigure(r, weight=1, uniform="cardrows")
+            self.cards_frame.rowconfigure(
+                r, weight=1, uniform="cardrows", minsize=self._card_min_height
+            )
 
         for i, card in enumerate(self.cards):
             card.grid(
