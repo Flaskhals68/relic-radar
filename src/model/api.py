@@ -15,6 +15,9 @@ class ApiError(RuntimeError):
 class Api:
     base_url = "https://api.warframe.market/v2"
     assets_base_url = "https://warframe.market/static/assets"
+    # The v2 API does not yet expose trade statistics, so sales volume is read
+    # from the still-supported v1 statistics endpoint.
+    stats_base_url = "https://api.warframe.market/v1"
 
     def __init__(self) -> None:
         self._session = requests.Session()
@@ -90,6 +93,16 @@ class Api:
     def get_item_full(self, slug: str):
         item_data = self._get_json(f"/item/{slug}")
         return self._parse_item_full(item_data["data"])
+
+    def get_sales_48h(self, slug: str) -> int:
+        """Total number of completed sales for an item over the last 48 hours."""
+        response = self._session.get(
+            f"{self.stats_base_url}/items/{slug}/statistics", timeout=10
+        )
+        response.raise_for_status()
+        payload = response.json().get("payload", {})
+        buckets = payload.get("statistics_closed", {}).get("48hours") or []
+        return sum(bucket.get("volume", 0) for bucket in buckets)
 
     def _get_json(self, path: str) -> dict[str, Any]:
         response = self._session.get(f"{self.base_url}{path}", timeout=10)

@@ -51,6 +51,13 @@ class Model(Observable):
         except requests.RequestException:
             return self._default_data(name)
 
+        # Sales volume is supplementary; if it fails, still show pricing with an
+        # unknown (None) sales count rather than dropping the whole item.
+        try:
+            sales_48h = self.api.get_sales_48h(item_short.slug)
+        except requests.RequestException:
+            sales_48h = None
+
         image_url = self.api.get_item_image_url(item_short)
         image_bytes = None
         if include_image:
@@ -65,6 +72,7 @@ class Model(Observable):
             buy_value=buy_orders[0].order.platinum if buy_orders else 0,
             top_sell_orders=[order.order.platinum for order in sell_orders[:5]],
             top_buy_orders=[order.order.platinum for order in buy_orders[:5]],
+            sales_48h=sales_48h,
             image_url=image_url,
             image_bytes=image_bytes,
         )
@@ -98,5 +106,6 @@ class Model(Observable):
                 sell_value=0,
                 buy_value=0,
                 top_sell_orders=[],
-                top_buy_orders=[]
+                top_buy_orders=[],
+                sales_48h=None,
             )

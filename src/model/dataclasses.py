@@ -82,6 +82,7 @@ class ItemData:
     sell_value: int
     top_sell_orders: list[int]
     top_buy_orders: list[int]
+    sales_48h: int | None = None
     image_url: str | None = None
     image_bytes: bytes | None = None
     

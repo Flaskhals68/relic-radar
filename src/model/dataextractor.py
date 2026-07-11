@@ -171,7 +171,12 @@ class DataExtractor:
         kernel = np.ones(25) / 25
         projection = np.convolve(projection, kernel, mode="same")
 
-        projection = projection / projection.max()
+        peak = projection.max()
+        if peak == 0:
+            # No reward text detected (e.g. not on the relic reward screen).
+            return 1
+
+        projection = projection / peak
 
         gap_threshold = 0.08
         gaps = projection < gap_threshold
