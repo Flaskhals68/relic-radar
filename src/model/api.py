@@ -2,6 +2,8 @@ import asyncio
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from model.dataclasses import ItemI18N, ItemShort, ItemFull, Order, OrderWithUser, UserShort
 
@@ -16,6 +18,18 @@ class Api:
 
     def __init__(self) -> None:
         self._session = requests.Session()
+
+        retry = Retry(
+            total=3,
+            backoff_factor=0.5,
+            backoff_jitter=0.3,
+            status_forcelist=(429, 500, 502, 503, 504),
+            allowed_methods=("GET",),
+            respect_retry_after_header=True,
+        )
+        adapter = HTTPAdapter(max_retries=retry, pool_maxsize=8)
+        self._session.mount("https://", adapter)
+        self._session.mount("http://", adapter)
 
     def get_items(self) -> list[ItemShort]:
         payload = self._get_json("/items")
@@ -46,7 +60,7 @@ class Api:
 
     def get_item_image_url(
         self,
-        item: ItemFull,
+        item: ItemShort | ItemFull,
         language: str = "en",
     ) -> str | None:
         localized = item.i18n.get(language) or item.i18n.get("en")
@@ -62,7 +76,7 @@ class Api:
 
     def get_item_image(
         self,
-        item: ItemFull,
+        item: ItemShort | ItemFull,
         language: str = "en",
     ) -> bytes | None:
         image_url = self.get_item_image_url(item, language=language)

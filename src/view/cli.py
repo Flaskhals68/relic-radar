@@ -70,5 +70,4 @@ class CliView(View):
             print(", ".join(str(o) for o in top_buys[:5]))
         else:
             print("\nNo current buy orders")
-        # print(sep)
         print()
