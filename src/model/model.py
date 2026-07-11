@@ -1,4 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import requests
+
 from model.api import Api
 from model.dataclasses import ItemShort, ItemData
 from model.dataextractor import DataExtractor
@@ -35,13 +39,25 @@ class Model(Observable):
     def get_item_data(self, name: str, include_image: bool = False) -> ItemData:
         try:
             item_short = self._get_item(name)
-            item = self.api.get_item_full(item_short.slug)
         except KeyError:
             return self._default_data(name)
 
-        sell_orders, buy_orders = self.api.get_top_orders(item.slug)
-        image_url = self.api.get_item_image_url(item)
-        image_bytes = self.api.get_item_image(item) if include_image else None
+        # The bulk item list already carries the slug and image data, so the
+        # only per-item request needed for pricing is the top orders. If it
+        # fails (e.g. the API rate-limits us despite retries), degrade to
+        # default data for this item rather than failing the whole scan.
+        try:
+            sell_orders, buy_orders = self.api.get_top_orders(item_short.slug)
+        except requests.RequestException:
+            return self._default_data(name)
+
+        image_url = self.api.get_item_image_url(item_short)
+        image_bytes = None
+        if include_image:
+            try:
+                image_bytes = self.api.get_item_image(item_short)
+            except requests.RequestException:
+                image_bytes = None
 
         return ItemData(
             name=name,
@@ -61,11 +77,13 @@ class Model(Observable):
             return
             
         item_names = self.data_extractor.extract_item_names(path)
-        item_data_batch = [] 
-        for name in item_names:
-            data = self.get_item_data(name)
-            item_data_batch.append(data)
-        
+
+        if item_names:
+            with ThreadPoolExecutor(max_workers=len(item_names)) as executor:
+                item_data_batch = list(executor.map(self.get_item_data, item_names))
+        else:
+            item_data_batch = []
+
         self.notify(
             event=Event.ITEMS_UPDATE,
             data=item_data_batch   
