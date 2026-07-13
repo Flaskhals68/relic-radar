@@ -2,33 +2,34 @@ import cv2
 import re
 import pytesseract
 import numpy as np
-import difflib
 from pathlib import Path
 
 class DataExtractor:
-    PADDING_LEFT_RATIO = 1/4
-    PADDING_RIGHT_RATIO = 1/4
-    PADDING_TOP_RATIO = 1/2.62
-    PADDING_BOTTOM_RATIO = 1/1.75
-    
     COLUMN_SEPARATOR = 40
 
-    KNOWN_PART_TERMS = [
-        "Blueprint",
-        "Neuroptics",
-        "Chassis",
-        "Systems",
-        "Barrel",
-        "Receiver",
-        "Stock",
-        "Handle",
-        "Blade",
-        "Gauntlet",
-        "Limb",
-        "Forma",
-        "Akbronco"
-    ]
-    
+    # Ink-density thresholds used to locate the reward text. Both are fractions
+    # of the strongest column/row in the mask, so they are resolution agnostic.
+    COLUMN_INK_THRESHOLD = 0.08
+    ROW_INK_THRESHOLD = 0.15
+
+    # A reward column must cover at least this fraction of the strip; anything
+    # narrower is UI speckle rather than a name.
+    MIN_COLUMN_WIDTH_RATIO = 0.10
+
+    MAX_REWARDS = 4
+
+    # Slack kept around a cropped name so glyph edges are not shaved off, and
+    # the quiet margin tesseract expects around a block of text.
+    PADDING = 10
+    BORDER = 25
+
+    # Words recognized below this confidence are icon/UI noise bleeding into the
+    # gold mask rather than real characters.
+    MIN_CONFIDENCE = 30
+
+    # Used for bulk items, e.g. "2 X Forma Blueprint"
+    COUNT_PREFIX = re.compile(r"^\s*\d+\s*[xX]\s+")
+
     def __init__(self):
         pass
 
@@ -36,40 +37,105 @@ class DataExtractor:
         """
         Extract item names from screenshot using OCR
         """
-        img = cv2.imread(img_path)
+        img = cv2.imread(str(img_path))
         if img is None:
             raise FileNotFoundError(f"Image not found or could not be loaded: {img_path}")
 
-        preprocessed = self._preprocess_img(img)
-        num_items = self._detect_item_count(preprocessed)
-        columns = self._split_into_columns(preprocessed, expected_columns=num_items)
+        mask = self._preprocess_img(img)
+        regions = self._find_text_regions(mask)
+        if not regions:
+            return []
 
-        custom_config = (
-            r"--oem 3 --psm 6 -l eng "
-            r"-c preserve_interword_spaces=1 "
-            r"-c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz& "
-        )
+        columns = [self._crop_column(mask, start, end) for start, end in regions]
 
-        # Stack the columns into a single image so OCR runs in one tesseract
-        # invocation instead of one per column. Each tesseract call pays a fixed
-        # ~1s process-startup + model-load cost regardless of image size, so a
-        # per-column loop multiplied that overhead by the number of columns.
-        # Columns stay isolated as separate vertical bands, which preserves the
-        # per-column accuracy (e.g. names that wrap across two rows).
+        
         canvas, bands = self._stack_columns(columns)
+
+        custom_config = r"--oem 3 --psm 6 -l eng -c preserve_interword_spaces=1"
         data = pytesseract.image_to_data(
             canvas, config=custom_config, output_type=pytesseract.Output.DICT
         )
         column_texts = self._group_words_by_column(data, bands)
 
-        items = []
-        for merged in column_texts:
-            if not merged:
-                continue
-            split_text = re.sub(r'([a-z])([A-Z])', r'\1 \2', merged)
-            items.append(self._correct_ocr_terms(split_text))
+        return [
+            self.COUNT_PREFIX.sub("", text) for text in column_texts if text
+        ]
 
-        return items
+    def _find_text_regions(self, mask) -> list[tuple[int, int]]:
+        """
+        Locate each reward name by its horizontal ink density. The reward
+        columns are not evenly spaced across the strip, so they have to be cut
+        on the actual gaps between names -- slicing the strip into equal parts
+        cuts through the text itself.
+        """
+        _, w = mask.shape
+
+        projection = np.sum(mask > 0, axis=0)
+        kernel = np.ones(25) / 25
+        projection = np.convolve(projection, kernel, mode="same")
+
+        peak = projection.max()
+        if peak == 0:
+            # No reward text detected (e.g. not on the relic reward screen).
+            return []
+
+        projection = projection / peak
+
+        regions = self._runs_above(projection >= self.COLUMN_INK_THRESHOLD)
+
+        min_width = w * self.MIN_COLUMN_WIDTH_RATIO
+        regions = [r for r in regions if (r[1] - r[0]) > min_width]
+
+        if len(regions) > self.MAX_REWARDS:
+            widest = sorted(regions, key=lambda r: r[1] - r[0], reverse=True)
+            regions = sorted(widest[: self.MAX_REWARDS])
+
+        return regions
+
+    def _crop_column(self, mask, start: int, end: int):
+        """
+        Cut a single reward name out of the mask, trimming the rows above and
+        below the text (relic icons and UI edges bleed into the gold mask and
+        OCR happily turns them into stray characters).
+        """
+        h, w = mask.shape
+        column = mask[:, max(0, start - self.PADDING): min(w, end + self.PADDING)]
+
+        rows = np.sum(column > 0, axis=1)
+        peak = rows.max()
+        if peak:
+            text_rows = self._runs_above(rows >= peak * self.ROW_INK_THRESHOLD)
+            if text_rows:
+                # Span the first to the last text row so names that wrap onto a
+                # second line keep both lines.
+                top = max(0, text_rows[0][0] - self.PADDING)
+                bottom = min(h, text_rows[-1][1] + self.PADDING)
+                column = column[top:bottom]
+
+        return cv2.copyMakeBorder(
+            column,
+            self.BORDER,
+            self.BORDER,
+            self.BORDER,
+            self.BORDER,
+            cv2.BORDER_CONSTANT,
+            value=0,
+        )
+
+    @staticmethod
+    def _runs_above(flags) -> list[tuple[int, int]]:
+        """Contiguous (start, end) runs of True in a boolean 1-D array."""
+        runs = []
+        start = None
+        for i, on in enumerate(flags):
+            if on and start is None:
+                start = i
+            elif not on and start is not None:
+                runs.append((start, i))
+                start = None
+        if start is not None:
+            runs.append((start, len(flags)))
+        return runs
 
     def _stack_columns(self, columns):
         """
@@ -111,6 +177,9 @@ class DataExtractor:
             if not word:
                 continue
 
+            if float(data["conf"][i]) < self.MIN_CONFIDENCE:
+                continue
+
             center_y = data["top"][i] + data["height"][i] / 2
             column_index = next(
                 (idx for idx, (start, end) in enumerate(bands) if start <= center_y < end),
@@ -145,90 +214,3 @@ class DataExtractor:
 
         mask = cv2.resize(mask, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
         return mask
-
-    def _split_into_columns(self, img, expected_columns=4):
-        _, w = img.shape[:2]
-        col_w = w // expected_columns
-        columns = []
-
-        for i in range(expected_columns):
-            x1 = i * col_w
-            x2 = w if i == expected_columns - 1 else (i + 1) * col_w
-
-            margin = max(2, int(col_w * 0.03))
-            x1 = min(w - 1, x1 + margin)
-            x2 = max(x1 + 1, x2 - margin)
-
-            columns.append(img[:, x1:x2])
-
-        return columns
-    
-    def _detect_item_count(self, mask):
-        _, w = mask.shape
-
-        projection = np.sum(mask > 0, axis=0)
-
-        kernel = np.ones(25) / 25
-        projection = np.convolve(projection, kernel, mode="same")
-
-        peak = projection.max()
-        if peak == 0:
-            # No reward text detected (e.g. not on the relic reward screen).
-            return 1
-
-        projection = projection / peak
-
-        gap_threshold = 0.08
-        gaps = projection < gap_threshold
-
-        regions = []
-        start = None
-
-        for i, val in enumerate(~gaps):
-            if val and start is None:
-                start = i
-            elif not val and start is not None:
-                regions.append((start, i))
-                start = None
-
-        if start is not None:
-            regions.append((start, w))
-
-        min_width = w * 0.10
-        regions = [r for r in regions if (r[1] - r[0]) > min_width]
-
-        count = len(regions)
-
-        return max(1, min(4, count))
-    
-    def _correct_ocr_terms(self, text: str) -> str:
-        parts = re.findall(r"[A-Za-z]+|[^A-Za-z]+", text)
-        corrected = []
-
-        for part in parts:
-            if not part.isalpha():
-                corrected.append(part)
-                continue
-
-            if len(part) < 3 or part[0].islower():
-                continue
-
-            if len(part) < 5:
-                corrected.append(part)
-                continue
-
-            match = difflib.get_close_matches(
-                part.lower(),
-                [t.lower() for t in self.KNOWN_PART_TERMS],
-                n=1,
-                cutoff=0.75,
-            )
-
-            if match:
-                canonical = next(t for t in self.KNOWN_PART_TERMS if t.lower() == match[0])
-                corrected.append(canonical)
-            else:
-                corrected.append(part)
-
-        return "".join(corrected).strip()
-    

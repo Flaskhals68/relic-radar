@@ -6,6 +6,7 @@ import requests
 from model.api import Api
 from model.dataclasses import ItemShort, ItemData
 from model.dataextractor import DataExtractor
+from model.namematcher import resolve_item_name
 from model.observer import Observable
 from model.events import Event
 from model.screencapture import screenshot
@@ -31,28 +32,24 @@ class Model(Observable):
             if item.english is not None and item.english.name
         }
     
-    def _get_item(self, name: str) -> ItemShort:
-        if name not in self.item_map:
+    def _get_item(self, name: str) -> tuple[str, ItemShort]:
+        resolved = resolve_item_name(name, self.item_map.keys())
+        if resolved is None:
             raise KeyError(f"Item '{name}' not found in item map")
-        return self.item_map[name]
-    
+        return resolved, self.item_map[resolved]
+
     def get_item_data(self, name: str, include_image: bool = False) -> ItemData:
         try:
-            item_short = self._get_item(name)
+            name, item_short = self._get_item(name)
         except KeyError:
             return self._default_data(name)
 
-        # The bulk item list already carries the slug and image data, so the
-        # only per-item request needed for pricing is the top orders. If it
-        # fails (e.g. the API rate-limits us despite retries), degrade to
-        # default data for this item rather than failing the whole scan.
+        
         try:
             sell_orders, buy_orders = self.api.get_top_orders(item_short.slug)
         except requests.RequestException:
             return self._default_data(name)
 
-        # Sales volume is supplementary; if it fails, still show pricing with an
-        # unknown (None) sales count rather than dropping the whole item.
         try:
             sales_48h = self.api.get_sales_48h(item_short.slug)
         except requests.RequestException:
