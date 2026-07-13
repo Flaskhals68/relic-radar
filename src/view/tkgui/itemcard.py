@@ -76,7 +76,7 @@ class ItemCard(ttk.Frame):
 
         self.content.bind("<Configure>", self._on_content_resize)
         self.set_orientation(horizontal=False)
-        self._empty()
+        self.clear()
 
     # ---------------------------------------------------------------- layout
     def set_orientation(self, horizontal: bool) -> None:
@@ -146,7 +146,8 @@ class ItemCard(ttk.Frame):
         self.name_label.config(wraplength=max(120, event.width - 8))
 
     # ----------------------------------------------------------------- data
-    def _empty(self) -> None:
+    def clear(self) -> None:
+        """Reset the card to its empty, no-item state."""
         self.set_item(
             ItemData(
                 name="(empty)",

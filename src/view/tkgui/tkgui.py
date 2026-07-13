@@ -72,7 +72,7 @@ class TKGui(View):
             if i < len(data):
                 self.cards[i].set_item(data[i])
             else:
-                self.cards[i]._empty()
+                self.cards[i].clear()
 
     def _display_error(self, error_msg: str):
         self.error_label.grid()
@@ -197,6 +197,21 @@ class TKGui(View):
             foreground=[("active", "#08131f"), ("pressed", "#08131f")],
         )
 
+        style.configure(
+            "Ghost.TButton",
+            font=self._font("button"),
+            padding=(16, 9),
+            background=self.CARD_BG,
+            foreground=self.MUTED,
+            borderwidth=0,
+            focuscolor=self.CARD_BG,
+        )
+        style.map(
+            "Ghost.TButton",
+            background=[("active", self.BADGE_BG), ("pressed", self.BADGE_BG)],
+            foreground=[("active", self.TEXT), ("pressed", self.TEXT)],
+        )
+
     def _build_layout(self) -> None:
         outer = ttk.Frame(self.root, padding=24, style="App.TFrame")
         outer.grid(row=0, column=0, sticky="nsew")
@@ -218,9 +233,19 @@ class TKGui(View):
             style="SubHeader.TLabel",
         ).grid(row=1, column=0, sticky="w", pady=(2, 0))
 
+        actions = ttk.Frame(header, style="App.TFrame")
+        actions.grid(row=0, column=1, sticky="e")
+
         ttk.Button(
-            header,
-            text=f"Refresh ({self.REFRESH_HOTKEY.upper()})",
+            actions,
+            text="Clear",
+            style="Ghost.TButton",
+            command=self._clear,
+        ).grid(row=0, column=0, sticky="e", padx=(0, 8))
+
+        ttk.Button(
+            actions,
+            text=f"Scan ({self.REFRESH_HOTKEY.upper()})",
             style="Accent.TButton",
             command=self._refresh,
         ).grid(row=0, column=1, sticky="e")
@@ -350,3 +375,9 @@ class TKGui(View):
     def _refresh(self):
         self.root.after(0, self.controller.update)
         return None
+
+    def _clear(self):
+        """Reset the cards back to the state the app starts in."""
+        self._clear_error()
+        for card in self.cards:
+            card.clear()
