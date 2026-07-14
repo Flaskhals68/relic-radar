@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from model.dataextractor import DataExtractor
-from model.namematcher import resolve_item_name
+from model.namematcher import UNTRADABLE_REWARDS, resolve_item_name
 
 # The reward names visible in each sample capture, in left-to-right order.
 SAMPLES = {
@@ -57,9 +57,15 @@ SAMPLES = {
 }
 
 # Stand-in for the item list the API returns. Includes the near-miss names that
-# an OCR'd reward could plausibly be snapped onto by mistake.
+# an OCR'd reward could plausibly be snapped onto by mistake. Forma is excluded
+# on purpose -- it is untradable, so the real market list has no entry for it.
 KNOWN_ITEMS = sorted(
-    {name for names in SAMPLES.values() for name in names}
+    {
+        name
+        for names in SAMPLES.values()
+        for name in names
+        if name not in UNTRADABLE_REWARDS
+    }
     | {
         "Akbronco Prime Blueprint",
         "Akbronco Prime Receiver",
@@ -73,6 +79,13 @@ KNOWN_ITEMS = sorted(
         "Xaku Prime Chassis Blueprint",
     }
 )
+
+
+def resolve(raw_name: str) -> str | None:
+    """Resolve a reward name the way Model does: market list, then untradables."""
+    return resolve_item_name(raw_name, KNOWN_ITEMS) or resolve_item_name(
+        raw_name, UNTRADABLE_REWARDS
+    )
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +102,7 @@ def test_extracts_reward_names(extractor, reward_strip, image_name, expected):
     """
     raw_names = extractor.extract_item_names(reward_strip(image_name))
 
-    resolved = [resolve_item_name(name, KNOWN_ITEMS) for name in raw_names]
+    resolved = [resolve(name) for name in raw_names]
 
     assert resolved == expected, f"raw OCR output was {raw_names}"
 

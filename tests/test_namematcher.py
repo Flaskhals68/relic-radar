@@ -1,13 +1,15 @@
 import pytest
 
-from model.namematcher import resolve_item_name
+from model.namematcher import UNTRADABLE_REWARDS, clean_ocr_name, resolve_item_name
 
+# Stand-in for the warframe.market item list. Note there is deliberately no
+# "Forma Blueprint" here: Forma cannot be traded, so the market carries no
+# listing for it and it can never resolve to a real item.
 KNOWN_ITEMS = [
     "Akbronco Prime Blueprint",
     "Akbronco Prime Link",
     "Bronco Prime Blueprint",
     "Bronco Prime Receiver",
-    "Forma Blueprint",
     "Hystrix Prime Barrel",
     "Lex Prime Blueprint",
     "Xaku Prime Neuroptics Blueprint",
@@ -19,7 +21,7 @@ def test_exact_name_resolves_to_itself():
 
 
 def test_match_is_case_insensitive():
-    assert resolve_item_name("forma blueprint", KNOWN_ITEMS) == "Forma Blueprint"
+    assert resolve_item_name("lex prime blueprint", KNOWN_ITEMS) == "Lex Prime Blueprint"
 
 
 @pytest.mark.parametrize(
@@ -30,7 +32,6 @@ def test_match_is_case_insensitive():
         ("Xaku Prime Neufoptics Blueprint", "Xaku Prime Neuroptics Blueprint"),
         ("_Hystrix Prime Barrel", "Hystrix Prime Barrel"),
         ("Lex Prlme Blueprint", "Lex Prime Blueprint"),
-        ("Form Blueprint", "Forma Blueprint"),
     ],
 )
 def test_near_misses_snap_to_the_real_item(ocr_output, expected):
@@ -52,3 +53,51 @@ def test_unrelated_text_does_not_resolve():
 
 def test_empty_name_does_not_resolve():
     assert resolve_item_name("", KNOWN_ITEMS) is None
+
+
+def test_forma_never_resolves_to_a_market_item():
+    """
+    Forma is untradable, so it must not be forced onto some unrelated item that
+    happens to look similar -- it has to come back unmatched.
+    """
+    assert resolve_item_name("Forma Blueprint", KNOWN_ITEMS) is None
+
+
+@pytest.mark.parametrize(
+    "ocr_output",
+    [
+        "Forma Blueprint",
+        # The debris the Forma reward's icon leaves around the name.
+        "a. Forma Blueprint",
+        "Forma Blueprint [",
+        "* Forma Blueprint",
+        "2 X Forma Blueprint",
+        "2X Forma Blueprint",
+        "Form Blueprint",
+    ],
+)
+def test_forma_is_recognized_as_an_untradable_reward(ocr_output):
+    assert resolve_item_name(ocr_output, UNTRADABLE_REWARDS) == "Forma Blueprint"
+
+
+class TestCleanOcrName:
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            ("Forma Blueprint", "Forma Blueprint"),
+            # Punctuation cannot occur in an item name.
+            ("Forma Blueprint [", "Forma Blueprint"),
+            ("a. Forma Blueprint", "Forma Blueprint"),
+            ("- op Akbronco Prime Link", "op Akbronco Prime Link"),
+            # The bulk-reward count, however tesseract splits it.
+            ("2 X Forma Blueprint", "Forma Blueprint"),
+            ("2X Forma Blueprint", "Forma Blueprint"),
+            # A name that is already clean is left alone.
+            ("Lex Prime Blueprint", "Lex Prime Blueprint"),
+        ],
+    )
+    def test_strips_debris(self, raw, expected):
+        assert clean_ocr_name(raw) == expected
+
+    def test_pure_noise_cleans_to_nothing(self):
+        assert clean_ocr_name("* [ . -") == ""

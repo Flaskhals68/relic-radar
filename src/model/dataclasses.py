@@ -85,6 +85,7 @@ class ItemData:
     sales_48h: int | None = None
     image_url: str | None = None
     image_bytes: bytes | None = None
+    tradable: bool = True
     
 @dataclass
 class ItemFull:

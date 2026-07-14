@@ -53,16 +53,21 @@ class ItemCard(ttk.Frame):
         self.prices = ttk.Frame(self.content, style="Card.TFrame")
         self.prices.columnconfigure(0, weight=1)
         self.prices.columnconfigure(1, weight=1)
-        sell_col = ttk.Frame(self.prices, style="Card.TFrame")
-        sell_col.grid(row=0, column=0, sticky="w")
-        ttk.Label(sell_col, text="SELL", style="Caption.TLabel").grid(sticky="w")
-        self.sell_label = ttk.Label(sell_col, text="-", style="Sell.TLabel")
+        self.sell_col = ttk.Frame(self.prices, style="Card.TFrame")
+        self.sell_col.grid(row=0, column=0, sticky="w")
+        ttk.Label(self.sell_col, text="SELL", style="Caption.TLabel").grid(sticky="w")
+        self.sell_label = ttk.Label(self.sell_col, text="-", style="Sell.TLabel")
         self.sell_label.grid(sticky="w")
-        buy_col = ttk.Frame(self.prices, style="Card.TFrame")
-        buy_col.grid(row=0, column=1, sticky="e")
-        ttk.Label(buy_col, text="BUY", style="Caption.TLabel", anchor="e").grid(sticky="e")
-        self.buy_label = ttk.Label(buy_col, text="-", style="Buy.TLabel", anchor="e")
+        self.buy_col = ttk.Frame(self.prices, style="Card.TFrame")
+        self.buy_col.grid(row=0, column=1, sticky="e")
+        ttk.Label(self.buy_col, text="BUY", style="Caption.TLabel", anchor="e").grid(sticky="e")
+        self.buy_label = ttk.Label(self.buy_col, text="-", style="Buy.TLabel", anchor="e")
         self.buy_label.grid(sticky="e")
+
+        # Shown in place of the price columns when the item cannot be traded.
+        self.untradable_label = ttk.Label(
+            self.prices, text="Not tradable", style="Muted.TLabel"
+        )
 
         self.badge_row = ttk.Frame(self.content, style="Card.TFrame")
         self.badge = ttk.Frame(self.badge_row, style="Badge.TFrame", padding=(10, 5))
@@ -161,8 +166,12 @@ class ItemCard(ttk.Frame):
 
     def set_item(self, item: ItemData) -> None:
         self.name_label.config(text=item.name)
-        self.sell_label.config(text=f"{item.sell_value}p")
-        self.buy_label.config(text=f"{item.buy_value}p")
+
+        # An untradable reward has no listing on the market, so a price of "0p"
+        # would read as a failed lookup rather than the truth.
+        self.sell_label.config(text="-" if not item.tradable else f"{item.sell_value}p")
+        self.buy_label.config(text="-" if not item.tradable else f"{item.buy_value}p")
+        self._set_untradable(not item.tradable)
 
         if item.sales_48h is None:
             self.sales_label.config(text="Sales 48h -")
@@ -176,6 +185,17 @@ class ItemCard(ttk.Frame):
         )
 
         self._set_image(item)
+
+    def _set_untradable(self, untradable: bool) -> None:
+        if untradable:
+            self.sell_col.grid_remove()
+            self.buy_col.grid_remove()
+            self.untradable_label.grid(row=0, column=0, columnspan=2, sticky="w")
+        else:
+            self.untradable_label.grid_remove()
+            # grid_remove() remembers the placement, so grid() restores it.
+            self.sell_col.grid()
+            self.buy_col.grid()
 
     # ---------------------------------------------------------------- image
     def _set_image(self, item: ItemData) -> None:

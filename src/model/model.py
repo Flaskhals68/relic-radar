@@ -6,20 +6,25 @@ import requests
 from model.api import Api
 from model.dataclasses import ItemShort, ItemData
 from model.dataextractor import DataExtractor
-from model.namematcher import resolve_item_name
+from model.namematcher import UNTRADABLE_REWARDS, clean_ocr_name, resolve_item_name
 from model.observer import Observable
 from model.events import Event
 from model.screencapture import screenshot
 
 class Model(Observable):
     IMG_PATH = Path("tmp_data/screenshot.png")
-    
+
+    LOCAL_IMAGES = {
+        "Forma Blueprint": Path(__file__).resolve().parents[2] / "images" / "forma.png",
+    }
+
     def __init__(self) -> None:
         super().__init__()
         self.api = Api()
         self.data_extractor = DataExtractor()
         self.items: list[ItemShort] = self.api.get_items()
         self.item_map = self._init_item_map(self.items)
+        self._local_image_cache: dict[str, bytes | None] = {}
     
     def _load_items(self):
         self.items: list[ItemShort] = self.api.get_items()
@@ -42,7 +47,14 @@ class Model(Observable):
         try:
             name, item_short = self._get_item(name)
         except KeyError:
-            return self._default_data(name)
+            untradable = resolve_item_name(name, UNTRADABLE_REWARDS)
+            if untradable is not None:
+                return self._default_data(
+                    untradable,
+                    tradable=False,
+                    image_bytes=self._local_image(untradable),
+                )
+            return self._default_data(clean_ocr_name(name) or name)
 
         
         try:
@@ -97,7 +109,25 @@ class Model(Observable):
     def notify_error(self):
         self.notify(Event.NO_CLIENT_ERROR)
             
-    def _default_data(self, name: str) -> ItemData:
+    def _local_image(self, name: str) -> bytes | None:
+        path = self.LOCAL_IMAGES.get(name)
+        if path is None:
+            return None
+
+        if name not in self._local_image_cache:
+            try:
+                self._local_image_cache[name] = path.read_bytes()
+            except OSError:
+                self._local_image_cache[name] = None
+
+        return self._local_image_cache[name]
+
+    def _default_data(
+        self,
+        name: str,
+        tradable: bool = True,
+        image_bytes: bytes | None = None,
+    ) -> ItemData:
         return ItemData(
                 name=name,
                 sell_value=0,
@@ -105,4 +135,6 @@ class Model(Observable):
                 top_sell_orders=[],
                 top_buy_orders=[],
                 sales_48h=None,
+                tradable=tradable,
+                image_bytes=image_bytes,
             )
